@@ -1,6 +1,26 @@
 """
 RO/NF Element-wise Calculation Engine
 Implements Solution-Diffusion and Spiegler-Kedem mass transport models.
+
+28 Nov 2026 - INTERSTAGE FIX
+  * The hardcoded interstage piping loss is now the input
+    `interstage_loss_bar` (Toray DS2 "DP Interbank Drop"), default 0 bar.
+  * Stage-starvation warning: a later stage is flagged only when its average
+    NDP < 1.0 bar or its average flux < 50% of the preceding stage. A later
+    stage normally runs at a lower NDP than the stage before it; Toray/WAVE
+    accept this, so it is not by itself a reason for a booster.
+  * Booster "auto" mode is unchanged (it still targets the preceding stage's NDP).
+
+28 Nov 2026 - MINIMUM CONCENTRATE FLOW BY FEED SOURCE
+  * The limit depends on the feed water type (source_type) instead of one value
+    (4.5 m3/h) for every feed. 8-inch values: MIN_CONC_FLOW_8IN_M3H below
+    (decided 28 Nov 2026: Toray DS2 for RO Permeate 2.4, RO Permeate (High pH),
+    Brackish Well and Brackish Surface MF/UF 3.0; Permionics datasheet 16 gpm = 3.63
+    for the rest). Other element sizes scale the membrane's own datasheet value by
+    the same ratio. Unknown source -> membrane database value.
+  * The check now uses the CONCENTRATE flow leaving each element (as Toray DS2 does),
+    not the feed flow entering it.
+  * Water types named as in Toray DS2; new type RO_PERMEATE_HIGH_PH ("RO Permeate (High pH)").
 """
 
 import math
@@ -170,6 +190,52 @@ def charge_balance(ions: Dict[str, float]):
     cat = sum(ions.get(i, 0.0) / mw * z for i, (mw, z) in CATIONS_MW_Z.items())
     an = sum(ions.get(i, 0.0) / mw * z for i, (mw, z) in ANIONS_MW_Z.items())
     return cat, an
+
+# Minimum concentrate (brine) flow per vessel for 8-inch elements, m3/h, by feed source.
+# Keys = Feed Water Type codes sent by the UI (source_type).
+# UI names follow Toray DS2 "Water Type" (28 Nov 2026); codes unchanged.
+MIN_CONC_FLOW_8IN_M3H = {
+    # Decided 28 Nov 2026 (PACE design guideline review, 8" min. brine flow per vessel):
+    #   clean feeds - Toray DS2 value; others - Permionics 8040 datasheet 16 gpm = 3.63 m3/h (60.6 l/min)
+    #   (the datasheet prints "4.5 m3/h" next to 16 gpm - a conversion error)
+    "RO_PERMEATE":         2.4,   # RO Permeate              40 l/min   Toray
+    "RO_PERMEATE_HIGH_PH": 3.0,   # RO Permeate (High pH)    50 l/min   Toray
+    "WELL_WATER":          3.0,   # Brackish Well            50 l/min   Toray
+    "LOW_TDS":             3.0,   # (old PACE type, shown as Brackish Well)
+    "BRACKISH_GW":         3.0,   # (old PACE type, shown as Brackish Well)
+    "SURFACE_SDI3":        3.0,   # Brackish Surface MF/UF   50 l/min   Toray
+    "SURFACE":             3.63,  # Brackish Surface         60.6 l/min datasheet 16 gpm
+    "SEAWATER_BEACH":      3.63,  # Sea Well                 60.6 l/min datasheet 16 gpm
+    "SEAWATER":            3.63,  # Sea Open                 60.6 l/min datasheet 16 gpm
+    "WASTEWATER":          3.63,  # Tertiary Waste (Filtered) 60.6 l/min datasheet 16 gpm
+    "WASTEWATER_UF":       3.63,  # Tertiary Waste MF/UF     60.6 l/min datasheet 16 gpm
+}
+# Toray DS2 water-type names for messages
+WATER_TYPE_LABELS = {
+    "RO_PERMEATE": "RO Permeate", "RO_PERMEATE_HIGH_PH": "RO Permeate (High pH)",
+    "WELL_WATER": "Brackish Well", "LOW_TDS": "Brackish Well", "BRACKISH_GW": "Brackish Well",
+    "SURFACE_SDI3": "Brackish Surface MF/UF", "SURFACE": "Brackish Surface",
+    "WASTEWATER_UF": "Tertiary Waste MF/UF", "WASTEWATER": "Tertiary Waste (Filtered)",
+    "SEAWATER_BEACH": "Sea Well", "SEAWATER": "Sea Open",
+}
+_MIN_CONC_REF_8IN = 3.63     # 8" datasheet value (16 gpm); 4" elements scale their own datasheet value by tbl / 3.63
+
+
+def min_conc_flow_m3h(membrane: Dict[str, Any], source_type: str = None):
+    """
+    Minimum concentrate flow per vessel (m3/h) for this membrane and feed source.
+    Returns (limit, basis_text). Unknown / missing source -> membrane database value.
+    """
+    db_val = float(membrane.get("min_conc_flow_m3h", 3.0))
+    src = str(source_type or "").strip().upper()
+    if src not in MIN_CONC_FLOW_8IN_M3H:
+        return db_val, "membrane datasheet"
+    tbl = MIN_CONC_FLOW_8IN_M3H[src]
+    label = WATER_TYPE_LABELS.get(src, src)
+    if float(membrane.get("diameter_m", 0.201)) >= 0.19:          # 8-inch element
+        return tbl, label
+    return round(db_val * tbl / _MIN_CONC_REF_8IN, 3), label      # 4-inch etc.: same ratio
+
 
 class ROEngine:
     def __init__(self):
@@ -740,7 +806,9 @@ class ROEngine:
                         interboost_dp_bar: float = None,
                         erd_efficiency: float = None,
                         age_years: float = 0.0,
-                        flow_factor: float = None) -> Dict[str, Any]:
+                        flow_factor: float = None,
+                        interstage_loss_bar: float = 0.0,
+                        source_type: str = None) -> Dict[str, Any]:
         """
         Simulate an entire RO/NF array with interstage booster pump calculations.
         vessels_per_stage: e.g., [4, 2] for a 2-stage system
@@ -777,6 +845,10 @@ class ROEngine:
         
         # Normalize permeate backpressure to 0.0 if omitted or passed as None
         permeate_pressure_bar = 0.0 if permeate_pressure_bar is None else float(permeate_pressure_bar)
+        # FIX 28 Nov: interstage piping loss is a user input (Toray "DP Interbank Drop"), default 0
+        interstage_loss_bar = 0.0 if interstage_loss_bar is None else max(0.0, float(interstage_loss_bar))
+        # FIX 28 Nov: minimum concentrate flow from the feed source
+        min_conc_limit, min_conc_basis = min_conc_flow_m3h(membrane, source_type)
         
         system_results = {
             "stages": [],
@@ -819,14 +891,6 @@ class ROEngine:
                         "value": vessel_current_flow
                     })
                 
-                if vessel_current_flow < membrane["min_conc_flow_m3h"]:
-                     system_results["warnings"].append({
-                        "type": f"Flow < Min Conc Flow (S{stage_idx+1}-E{elem_idx+1})",
-                        "element": f"S{stage_idx+1}-E{elem_idx+1}",
-                        "limit": membrane["min_conc_flow_m3h"],
-                        "value": vessel_current_flow
-                    })
-
                 # Apply aged parameter overrides if provided
                 a_ovr = age_A
                 b_ovr = age_B
@@ -841,6 +905,16 @@ class ROEngine:
                     temp_c, membrane, global_elem_idx, beta_cap, max_flux_lmh,
                     A_override=a_ovr, B_override=b_ovr, perm_pressure_bar=permeate_pressure_bar
                 )
+                
+                # FIX 28 Nov: concentrate flow LEAVING the element vs the feed-source minimum
+                if res["conc_flow"] < min_conc_limit:
+                    system_results["warnings"].append({
+                        "type": f"Conc Flow < Min Conc Flow (S{stage_idx+1}-E{elem_idx+1})",
+                        "element": f"S{stage_idx+1}-E{elem_idx+1}",
+                        "limit": min_conc_limit,
+                        "value": round(res["conc_flow"], 3),
+                        "basis": min_conc_basis
+                    })
                 
                 # Check feed pressure limit
                 max_p = membrane.get("max_pressure_bar", 41.0)   # FIX: same default used in the message (was KeyError)
@@ -932,7 +1006,7 @@ class ROEngine:
                 target_ndp = max(0.5, avg_stage_ndp) # ensure at least positive NDP
                 
                 permeate_backpressure = permeate_pressure_bar  # bar
-                piping_loss = 0.0  # bar, inter-stage piping friction
+                piping_loss = interstage_loss_bar  # bar, user input (Toray "DP Interbank Drop"), default 0
                 
                 p_required = pi_conc + target_ndp + permeate_backpressure
                 p_available = stage_exit_pressure - piping_loss
@@ -959,15 +1033,6 @@ class ROEngine:
                 
                 total_booster_power_kw += booster_power_kw
 
-                # FIX: booster is OFF by default; warn when the next stage is
-                # starved of pressure (seen in BIDCO: stage-2 flux drop, S1-E6 recovery warning)
-                if not enable_booster and p_available < p_required:
-                    system_results["warnings"].append({
-                        "type": f"Interstage pressure low (Stage {stage_idx+2}) - consider booster",
-                        "element": f"Stage {stage_idx+2}",
-                        "limit": round(p_required, 2), "value": round(p_available, 2)
-                    })
-                
                 booster_data = {
                     "location": f"Between Stage {stage_idx + 1} and Stage {stage_idx + 2}",
                     "from_stage": stage_idx + 1,
@@ -982,7 +1047,8 @@ class ROEngine:
                     "required": booster_required,
                     "status": "ACTIVE" if booster_required else ("BYPASSED" if not enable_booster else "NOT_REQUIRED"),
                     "reason": f"NDP target {target_ndp:.1f} bar" if boost_dp > 0 else "Pressure sufficient without booster",
-                    "pump_efficiency": pump_efficiency
+                    "pump_efficiency": pump_efficiency,
+                    "interstage_loss_bar": round(piping_loss, 2)
                 }
                 
                 system_results["booster_pumps"].append(booster_data)
@@ -1026,6 +1092,38 @@ class ROEngine:
         avg_flux = (total_perm_flow * 1000.0) / total_area
         system_recovery = total_perm_flow / feed_flow_m3h
         
+        # FIX 28 Nov: stage-starvation warning. A later stage normally runs at a lower
+        # NDP than the stage before it (Toray/WAVE accept this), so only warn when it
+        # is genuinely starved:
+        #   - average NDP of the stage < 1.0 bar, or
+        #   - average flux of the stage < 50% of the preceding stage's average flux.
+        if not enable_booster and stages > 1:
+            stage_avg = {}
+            for st in range(1, stages + 1):
+                els = [el for el in system_results["elements"] if el["stage"] == st]
+                if els:
+                    stage_avg[st] = (sum(el["ndp"] for el in els) / len(els),
+                                     sum(el["flux"] for el in els) / len(els))
+            for st in range(2, stages + 1):
+                if st not in stage_avg or (st - 1) not in stage_avg:
+                    continue
+                ndp_avg, flux_avg = stage_avg[st]
+                flux_prev = stage_avg[st - 1][1]
+                if ndp_avg < 1.0:
+                    system_results["warnings"].append({
+                        "type": f"Stage {st} NDP low - consider booster",
+                        "element": f"Stage {st}",
+                        "limit": 1.0,
+                        "value": round(ndp_avg, 2)
+                    })
+                elif flux_prev > 0 and flux_avg < 0.5 * flux_prev:
+                    system_results["warnings"].append({
+                        "type": f"Stage {st} flux < 50% of Stage {st - 1} - consider booster",
+                        "element": f"Stage {st}",
+                        "limit": round(0.5 * flux_prev, 2),
+                        "value": round(flux_avg, 2)
+                    })
+        
         # SEC Calculation — includes high pressure pump + all booster pumps
         # High pressure pump: Power = Q * P / (36 * efficiency)
         hp_pump_efficiency = 0.80
@@ -1051,6 +1149,9 @@ class ROEngine:
             "feed_pressure_bar": feed_pressure_bar,
             "conc_pressure_bar": stage_exit_pressure,
             "permeate_pressure_bar": permeate_pressure_bar,
+            "interstage_loss_bar": interstage_loss_bar,
+            "min_conc_flow_m3h": min_conc_limit,
+            "min_conc_flow_basis": min_conc_basis,
             "total_dp_bar": round(total_dp_bar, 2),
             "total_tmp_bar": round(total_tmp_bar, 2),
             "hp_pump_power_kw": round(hp_pump_power_kw, 2),
