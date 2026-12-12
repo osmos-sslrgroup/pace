@@ -261,6 +261,7 @@ class SystemCalcInput(BaseModel):
     enable_booster: Optional[bool] = False
     interboost_enabled: Optional[bool] = False
     interboost_dp_bar: Optional[float] = None
+    interstage_loss_bar: Optional[float] = 0.0  # 28 Nov: bar between stages (Toray "DP Interbank Drop")
     degasser: Optional[dict] = None             # pre-treatment decarbonator (RO feed)
     permeate_degasser: Optional[dict] = None    # FIX: post-treatment degasser was dropped by the model
     interstage_degasser: Optional[dict] = None  # 2P-RO, before pass 2
@@ -747,6 +748,7 @@ class PhysicsCalcInput(BaseModel):
     enable_booster: Optional[bool] = False
     interboost_enabled: Optional[bool] = False
     interboost_dp_bar: Optional[float] = None
+    interstage_loss_bar: Optional[float] = 0.0  # 28 Nov: bar between stages (Toray "DP Interbank Drop")
     degasser: Optional[dict] = None             # pre-treatment decarbonator (RO feed)
     permeate_degasser: Optional[dict] = None    # FIX: post-treatment degasser was dropped by the model
     interstage_degasser: Optional[dict] = None  # 2P-RO, before pass 2
@@ -799,6 +801,8 @@ def _run_projection_core(
     permeate_pressure_bar: Optional[float] = 0.0,
     enable_booster: Optional[bool] = False,
     interboost_dp_bar: Optional[float] = None,
+    interstage_loss_bar: Optional[float] = 0.0,
+    source_type: Optional[str] = None,
     degasser: Optional[dict] = None,
     permeate_degasser: Optional[dict] = None,
     interstage_degasser: Optional[dict] = None,
@@ -873,6 +877,8 @@ def _run_projection_core(
         "permeate_pressure_bar": permeate_pressure_bar,
         "enable_booster":        enable_booster,
         "interboost_dp_bar":     interboost_dp_bar,
+        "interstage_loss_bar":   interstage_loss_bar,
+        "source_type":           source_type,
         "degasser":              degasser,
         "permeate_degasser":     permeate_degasser,
         "interstage_degasser":   interstage_degasser,
@@ -1191,6 +1197,7 @@ def simulate_aging(data: AgingSimInput):
             recycle_enabled     = data.recycle_enabled or False,
             recycle_ratio       = data.recycle_ratio or 0.0,
             recycle_flow_m3h    = data.recycle_flow_m3h,
+            source_type         = extra.get("source_type"),
         )
 
         result = core["physics_results"]
@@ -1256,6 +1263,8 @@ def calculate_system_physics(data: PhysicsCalcInput):
             permeate_pressure_bar = data.permeate_pressure_bar,
             enable_booster        = data.enable_booster,
             interboost_dp_bar     = data.interboost_dp_bar,
+            interstage_loss_bar   = data.interstage_loss_bar,
+            source_type           = data.source_type,
             degasser              = data.degasser,
             permeate_degasser     = data.permeate_degasser,
             interstage_degasser   = data.interstage_degasser,
