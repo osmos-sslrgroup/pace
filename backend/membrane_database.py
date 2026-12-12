@@ -237,7 +237,7 @@ class MembraneDatabase:
             "active_area_m2": 37.2,
             "permeability_A": 3.3484,  # v4: datasheet fit x DS2 basis (Toray ratio); v3.1 3.2250
             "permeability_B": 1.7982e-08,  # v4: datasheet fit x DS2 basis (Toray ratio); v3.1 1.9703e-08
-            "feed_spacer_mil": 31,
+            "feed_spacer_mil": 34,  # LF-WW 34 mil spacer (was 31)
             "max_pressure_bar": 41.4,
             "max_feed_flow_m3h": 16.0,
             "min_conc_flow_m3h": 3.63,   # 28 Nov 2026: datasheet 16 gpm = 3.63 m3/h (printed 4.5 m3/h is a conversion error)
@@ -536,7 +536,7 @@ class MembraneDatabase:
             "feed_spacer_mil": 28,
             "max_pressure_bar": 82.7,  # was 55.2 (BW limit); confirm vs Permionics SW datasheet
             "max_feed_flow_m3h": 16.0,
-            "min_conc_flow_m3h": 4.5,
+            "min_conc_flow_m3h": 3.63,  # 16 gpm (was 4.5)
             "max_recovery_pct": 15.0,
             "length_m": 1.016,
             "diameter_m": 0.201,
@@ -578,7 +578,7 @@ class MembraneDatabase:
             "feed_spacer_mil": 34,
             "max_pressure_bar": 82.7,  # was 55.2 (BW limit); confirm vs Permionics SW datasheet
             "max_feed_flow_m3h": 16.0,
-            "min_conc_flow_m3h": 4.5,
+            "min_conc_flow_m3h": 3.63,  # 16 gpm (was 4.5)
             "max_recovery_pct": 15.0,
             "length_m": 1.016,
             "diameter_m": 0.201,
@@ -620,7 +620,7 @@ class MembraneDatabase:
             "feed_spacer_mil": 28,
             "max_pressure_bar": 82.7,  # was 55.2 (BW limit); confirm vs Permionics SW datasheet
             "max_feed_flow_m3h": 16.0,
-            "min_conc_flow_m3h": 4.5,
+            "min_conc_flow_m3h": 3.63,  # 16 gpm (was 4.5)
             "max_recovery_pct": 15.0,
             "length_m": 1.016,
             "diameter_m": 0.201,
