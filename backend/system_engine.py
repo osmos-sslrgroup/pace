@@ -2,6 +2,15 @@
 Multi-Technology System Engine
 Orchestrates UF, RO, and NF calculations based on the selected technology train.
 
+28 Nov 2026 - INTERSTAGE LOSS INPUT
+  * `interstage_loss_bar` (alias `dp_interbank_bar`) is read from the request and
+    passed to ROEngine.simulate_system for pass 1, pass 2 and single-pass runs.
+    Default 0 bar (Toray DS2 "DP Interbank Drop"); the engine used a fixed 0.5 bar before.
+
+28 Nov 2026 - MINIMUM CONCENTRATE FLOW BY FEED SOURCE
+  * source_type (Feed Water Type) is passed to ROEngine.simulate_system so the minimum
+    concentrate flow follows the feed source. Pass 2 of 2-pass RO always uses RO_PERMEATE.
+
 23 Nov 2026 - FEED PRE-TREATMENT FIX
   * The RO Design "Feed Pre-treatment pH Adjustment" reached the engine as a flat
     `conditioning` block with no dosing location, so it was applied to the PRODUCT
@@ -48,6 +57,22 @@ def _epv_out(epv, stages):
     """For results: a plain int when every stage is the same (old format), else the per-stage list."""
     epv_l = normalize_elements_per_vessel(epv, stages)
     return epv_l[0] if len(set(epv_l)) == 1 else epv_l
+
+
+def _interstage_loss(input_data: Dict[str, Any], pass_cfg: Dict[str, Any] = None) -> float:
+    """
+    28 Nov 2026: interstage piping loss between RO stages (bar), Toray DS2 "DP Interbank Drop".
+    Pass-level value first (pass2), then the top-level input; default 0 bar (was a fixed 0.5 bar).
+    """
+    for src in (pass_cfg or {}, input_data or {}):
+        for key in ("interstage_loss_bar", "dp_interbank_bar"):
+            v = src.get(key) if isinstance(src, dict) else None
+            if v not in (None, ""):
+                try:
+                    return max(0.0, float(v))
+                except (TypeError, ValueError):
+                    pass
+    return 0.0
 
 
 def _tds(ions: Dict[str, float]) -> float:
@@ -600,7 +625,9 @@ class SystemEngine:
                     elements_per_vessel=input_data.get("elements_per_vessel", 6),
                     permeate_pressure_bar=input_data.get("permeate_pressure_bar", input_data.get("permeate_backpressure", 0.0)),
                     enable_booster=input_data.get("enable_booster", False),
-                    interboost_dp_bar=input_data.get("interboost_dp_bar", None)
+                    interboost_dp_bar=input_data.get("interboost_dp_bar", None),
+                    interstage_loss_bar=_interstage_loss(input_data),
+                    source_type=input_data.get("source_type")
                 )
                 rec = ro_res["summary"]["total_recovery"]
                 if abs(rec - target_recovery) < tol:
@@ -1333,7 +1360,9 @@ class SystemEngine:
                     elements_per_vessel=pass1_cfg.get("elements_per_vessel", 6),
                     permeate_pressure_bar=input_data.get("permeate_pressure_bar", input_data.get("permeate_backpressure", 0.0)),
                     enable_booster=input_data.get("enable_booster", False),
-                    interboost_dp_bar=input_data.get("interboost_dp_bar", None)
+                    interboost_dp_bar=input_data.get("interboost_dp_bar", None),
+                    interstage_loss_bar=_interstage_loss(input_data),
+                    source_type=input_data.get("source_type")
                 )
                 rec = p1_res["summary"]["total_recovery"]
                 if abs(rec - p1_target_rec) < 0.005: break
@@ -1415,7 +1444,9 @@ class SystemEngine:
                     beta_cap=None,
                     permeate_pressure_bar=pass2_cfg.get("permeate_pressure_bar", input_data.get("permeate_pressure_bar", input_data.get("permeate_backpressure", 0.0))),
                     enable_booster=pass2_cfg.get("enable_booster", input_data.get("enable_booster", False)),
-                    interboost_dp_bar=pass2_cfg.get("interboost_dp_bar", input_data.get("interboost_dp_bar", None))
+                    interboost_dp_bar=pass2_cfg.get("interboost_dp_bar", input_data.get("interboost_dp_bar", None)),
+                    interstage_loss_bar=_interstage_loss(input_data, pass2_cfg),
+                    source_type="RO_PERMEATE"          # pass-2 feed is pass-1 permeate
                 )
                 rec = p2_res["summary"]["total_recovery"]
                 if abs(rec - p2_target_rec) < 0.005: break
