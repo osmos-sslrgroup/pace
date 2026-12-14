@@ -527,6 +527,64 @@ def get_ro_membrane_datasheet(model_name: str):
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
+def _apply_selected_year_to_result(result: dict, physics_results: dict, selected_year: int) -> None:
+    """Merge the selected Year-Wise snapshot metrics into RO summaries and recycle info."""
+    if not physics_results or not selected_year or selected_year <= 0:
+        return
+    snapshots = physics_results.get("annual_snapshots") or []
+    sel = next((s for s in snapshots if s.get("year") == selected_year), None)
+    if not sel:
+        return
+
+    ro_res = result.get("ro_results") or result.get("pass1_results") or {}
+    summ = ro_res.get("summary")
+    if not summ:
+        return
+
+    base_pressure = summ.get("feed_pressure_bar", 1.0) or 1.0
+    pressure_ratio = sel["feed_pressure_bar"] / base_pressure
+
+    base_tds = summ.get("perm_tds", 1.0) or 1.0
+    tds_ratio = sel["perm_tds"] / base_tds
+
+    base_kwh = summ.get("sec_kwh_m3", 1.0) or 1.0
+    kwh_ratio = sel["sec_kwh_m3"] / base_kwh
+
+    summ["feed_pressure_bar"] = sel["feed_pressure_bar"]
+    summ["perm_tds"]          = sel["perm_tds"]
+    summ["sec_kwh_m3"]        = sel["sec_kwh_m3"]
+    summ["npf"]               = sel["npf"]
+    summ["nsp"]               = sel["nsp"]
+    summ["fri"]               = sel["fri"]
+    summ["b_irr"]             = sel["b_irr"]
+    summ["physics_year"]      = selected_year
+
+    if "hp_pump_power_kw" in summ:
+        summ["hp_pump_power_kw"] = round(summ["hp_pump_power_kw"] * pressure_ratio, 2)
+    if "total_power_kw" in summ:
+        summ["total_power_kw"] = round(summ["total_power_kw"] * kwh_ratio, 2)
+
+    if isinstance(result.get("recycle"), dict) and result["recycle"].get("enabled"):
+        result["recycle"]["feed_pressure_bar"] = sel["feed_pressure_bar"]
+        result["recycle"]["permeate_tds_mg_l"] = sel["perm_tds"]
+
+    pass2_res = result.get("pass2_results")
+    if pass2_res and "summary" in pass2_res:
+        p2_summ = pass2_res["summary"]
+        p2_summ["feed_pressure_bar"] *= pressure_ratio
+        p2_summ["perm_tds"] *= tds_ratio
+        p2_summ["sec_kwh_m3"] *= kwh_ratio
+        if "hp_pump_power_kw" in p2_summ:
+            p2_summ["hp_pump_power_kw"] = round(p2_summ["hp_pump_power_kw"] * pressure_ratio, 2)
+        if "total_power_kw" in p2_summ:
+            p2_summ["total_power_kw"] = round(p2_summ["total_power_kw"] * kwh_ratio, 2)
+        p2_summ["npf"] = sel["npf"]
+        p2_summ["nsp"] = sel["nsp"]
+        p2_summ["fri"] = sel["fri"]
+        p2_summ["b_irr"] = sel["b_irr"]
+        p2_summ["physics_year"] = selected_year
+
+
 @app.post("/api/generate-calculation-report")
 def generate_calc_report(data: SystemCalcInput):
     """Generate and return a downloadable Word document (.docx) calculation report."""
@@ -556,6 +614,8 @@ def generate_calc_report(data: SystemCalcInput):
             result["physics_results"] = data.physics_results
         if getattr(data, "physics_selected_year", None) is not None:
             result["physics_selected_year"] = data.physics_selected_year
+        if getattr(data, "physics_results", None) and (getattr(data, "physics_selected_year", 0) or 0) > 0:
+            _apply_selected_year_to_result(result, data.physics_results, int(data.physics_selected_year))
         if getattr(data, "project_details", None):
             result["project_details"] = data.project_details
         if input_dict.get("units"):
@@ -1304,46 +1364,8 @@ def calculate_system_physics(data: PhysicsCalcInput):
 
         # ── Merge selected year into standard result ─────────────────────
         selected_year = data.projection_year
-        snapshots = physics_results.get("annual_snapshots", [])
-        sel = next((s for s in snapshots if s["year"] == selected_year), None)
-
         result = copy.deepcopy(baseline)
-
-        if sel and selected_year > 0:
-            ro_res = result.get("ro_results") or result.get("pass1_results") or {}
-            if "summary" in ro_res:
-                base_summ = baseline.get("ro_results", {}).get("summary", {}) or baseline.get("pass1_results", {}).get("summary", {})
-
-                base_pressure = base_summ.get("feed_pressure_bar", 1.0) or 1.0
-                pressure_ratio = sel["feed_pressure_bar"] / base_pressure
-
-                base_tds = base_summ.get("perm_tds", 1.0) or 1.0
-                tds_ratio = sel["perm_tds"] / base_tds
-
-                base_kwh = base_summ.get("sec_kwh_m3", 1.0) or 1.0
-                kwh_ratio = sel["sec_kwh_m3"] / base_kwh
-
-                summ = ro_res["summary"]
-                summ["feed_pressure_bar"] = sel["feed_pressure_bar"]
-                summ["perm_tds"]          = sel["perm_tds"]
-                summ["sec_kwh_m3"]        = sel["sec_kwh_m3"]
-                summ["npf"]               = sel["npf"]
-                summ["nsp"]               = sel["nsp"]
-                summ["fri"]               = sel["fri"]
-                summ["b_irr"]        = sel["b_irr"]
-                summ["physics_year"]      = selected_year
-
-                pass2_res = result.get("pass2_results")
-                if pass2_res and "summary" in pass2_res:
-                    p2_summ = pass2_res["summary"]
-                    p2_summ["feed_pressure_bar"] *= pressure_ratio
-                    p2_summ["perm_tds"] *= tds_ratio
-                    p2_summ["sec_kwh_m3"] *= kwh_ratio
-                    p2_summ["npf"] = sel["npf"]
-                    p2_summ["nsp"] = sel["nsp"]
-                    p2_summ["fri"] = sel["fri"]
-                    p2_summ["b_irr"] = sel["b_irr"]
-                    p2_summ["physics_year"] = selected_year
+        _apply_selected_year_to_result(result, physics_results, selected_year)
 
         result["physics_results"] = physics_results
         result["physics_selected_year"] = selected_year
