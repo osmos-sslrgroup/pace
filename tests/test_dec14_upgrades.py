@@ -160,3 +160,21 @@ def test_toray_aging_flow_factors_and_projection():
     )
     assert len(proj_missing["annual_snapshots"]) == 1
     assert "No Toray ageing data yet" in proj_missing.get("aging_message", "")
+
+
+def test_auth_401_omits_www_authenticate_header():
+    from fastapi.testclient import TestClient
+    import base64
+    from server import app
+
+    client = TestClient(app)
+    bad_tok = base64.b64encode(b"wrong:creds").decode()
+    resp_bad = client.post("/api/verify-auth", headers={"Authorization": f"Basic {bad_tok}"})
+    assert resp_bad.status_code == 401
+    assert "www-authenticate" not in {k.lower() for k in resp_bad.headers.keys()}
+
+    good_user = os.environ.get("API_USERNAME", "pace_permionics")
+    good_pass = os.environ.get("API_PASSWORD", "satyaraj_permionics@2026")
+    good_tok = base64.b64encode(f"{good_user}:{good_pass}".encode()).decode()
+    resp_ok = client.post("/api/verify-auth", headers={"Authorization": f"Basic {good_tok}"})
+    assert resp_ok.status_code == 200

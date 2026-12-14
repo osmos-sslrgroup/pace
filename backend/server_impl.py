@@ -94,13 +94,12 @@ class BasicAuthASGIMiddleware:
             await self.send_unauthorized(send)
 
     async def send_unauthorized(self, send):
-        """Send an HTTP 401 Unauthorized response to unauthenticated requests."""
+        """Send an HTTP 401 Unauthorized response without WWW-Authenticate so browsers do not pop up a native Basic Auth dialog."""
         await send({
             "type": "http.response.start",
             "status": 401,
             "headers": [
                 (b"content-type", b"text/plain"),
-                (b"www-authenticate", b'Basic realm="PACE Access"'),
             ]
         })
         await send({
