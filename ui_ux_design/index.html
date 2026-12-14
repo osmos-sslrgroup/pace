@@ -2015,16 +2015,19 @@
                             <label for="water-type">Feed Water Type</label>
                             <select id="water-type" class="water-type-select">
                                 <option value="" disabled>Select Type</option>
-                                <option value="75.0" data-source-type="WELL_WATER" selected>Well Water</option>
-                                <option value="80.0" data-source-type="LOW_TDS">Low TDS Water</option>
-                                <option value="75.0" data-source-type="BRACKISH_GW">Brackish Groundwater</option>
-                                <option value="75.0" data-source-type="SURFACE">Surface Water (SDI &lt; 5)</option>
-                                <option value="80.0" data-source-type="SURFACE_SDI3">Surface Water (SDI &lt; 3)</option>
-                                <option value="40.0" data-source-type="SEAWATER">Seawater (Open Intake)</option>
-                                <option value="45.0" data-source-type="SEAWATER_BEACH">Seawater (Beach Well)</option>
-                                <option value="70.0" data-source-type="WASTEWATER">Wastewater (Conventional)</option>
-                                <option value="75.0" data-source-type="WASTEWATER_UF">Wastewater (UF Pretreated)</option>
-                                <option value="90.0" data-source-type="RO_PERMEATE">RO Permeate / 2nd Pass</option>
+                                <!-- TORAY_AGING 14 Dec 2026: Toray DS2 names and order; codes unchanged -->
+                                <option value="90.0" data-source-type="RO_PERMEATE">RO Permeate</option>
+                                <option value="90.0" data-source-type="RO_PERMEATE_HIGH_PH">RO Permeate (High pH)</option>
+                                <option value="75.0" data-source-type="WELL_WATER" selected>Brackish Well</option>
+                                <option value="80.0" data-source-type="SURFACE_SDI3">Brackish Surface MF/UF</option>
+                                <option value="75.0" data-source-type="SURFACE">Brackish Surface</option>
+                                <option value="45.0" data-source-type="SEAWATER_BEACH">Sea Well</option>
+                                <option value="40.0" data-source-type="SEAWATER">Sea Open</option>
+                                <option value="75.0" data-source-type="WASTEWATER_UF">Tertiary Waste MF/UF</option>
+                                <option value="70.0" data-source-type="WASTEWATER">Tertiary Waste (Filtered)</option>
+                                <!-- old PACE types, no Toray equivalent: hidden; an old project opens as Brackish Well -->
+                                <option value="80.0" data-source-type="LOW_TDS" hidden style="display:none">Brackish Well</option>
+                                <option value="75.0" data-source-type="BRACKISH_GW" hidden style="display:none">Brackish Well</option>
                             </select>
                         </div>
                         <div class="input-group">
@@ -3538,6 +3541,50 @@
             const mo = new MutationObserver(() => { if (build()) mo.disconnect(); });
             mo.observe(document.documentElement, { childList: true, subtree: true });
         }
+    })();
+    </script>
+
+
+    <!-- ===== Feed Water Type -> source_type (07 Dec 2026; added by apply_toray_aging_fix.py) =====
+         Sends the selected water-type code as  source_type  with every calculation, report,
+         year-wise projection and recommendation request (Toray flow factor and minimum
+         concentrate flow follow it). Old hidden types LOW_TDS / BRACKISH_GW are sent as WELL_WATER. -->
+    <script>
+    (function () {
+        "use strict";
+        const API = /\/api\/(calculate-system|calculate-system-physics|generate-calculation-report|simulate-aging|recommend-membrane|auto-select-membrane)\b/;
+        const HIDDEN = ["LOW_TDS", "BRACKISH_GW"];
+        const sel = () => document.getElementById("water-type");
+        const codeOf = o => ((o && o.getAttribute("data-source-type")) || "").trim();
+
+        function fixHidden() {
+            const s = sel(); if (!s || s.selectedIndex < 0) return;
+            if (HIDDEN.includes(codeOf(s.options[s.selectedIndex]))) {
+                const well = Array.from(s.options).find(o => codeOf(o) === "WELL_WATER");
+                if (well) { well.selected = true; s.dispatchEvent(new Event("change", { bubbles: true })); }
+            }
+        }
+        function sourceType() {
+            const s = sel(); if (!s || s.selectedIndex < 0) return null;
+            const c = codeOf(s.options[s.selectedIndex]);
+            return HIDDEN.includes(c) ? "WELL_WATER" : (c || null);
+        }
+        document.addEventListener("change", e => { if (e.target && e.target.id === "water-type") setTimeout(fixHidden, 0); });
+        setInterval(fixHidden, 1500);
+
+        const _fetch = window.fetch.bind(window);
+        window.fetch = function (input, init) {
+            try {
+                const url = typeof input === "string" ? input : (input && input.url) || "";
+                const st = API.test(url) ? sourceType() : null;
+                if (st && init && typeof init.body === "string" && init.body.trim().startsWith("{")) {
+                    const body = JSON.parse(init.body);
+                    body.source_type = st;
+                    init = Object.assign({}, init, { body: JSON.stringify(body) });
+                }
+            } catch (e) { /* send the request unchanged */ }
+            return _fetch(input, init);
+        };
     })();
     </script>
 
