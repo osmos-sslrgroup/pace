@@ -221,7 +221,8 @@ def _resolve_conditioning(input_data: Dict[str, Any], two_pass: bool = False) ->
                 out["notes"].append(note)          # only when the fallback location is really used
         elif _truthy(cond.get("co2_degassing")) and not out[f"{loc}_degasser"]:
             # the slot already has an explicit block - keep the degassing tick of the flat block
-            out[f"{loc}_degasser"] = {"enabled": True}
+            # (FIX 14 Dec 2026: a feed-side tick becomes a permeate degasser)
+            out[f"{'post' if loc == 'pre' else loc}_degasser"] = {"enabled": True}
 
     # Feed-water level pH adjustment (Feed Data / Scaling keys) -> RO feed
     if not out["pre"]:
@@ -233,17 +234,25 @@ def _resolve_conditioning(input_data: Dict[str, Any], two_pass: bool = False) ->
                 out["pre"] = {"enabled": True, "chemical": chem, "target_ph": tph}
 
     # Degassers
-    for key, default_loc in (("degasser", "pre"), ("feed_degasser", "pre"), ("pre_degasser", "pre"),
+    # FIX 14 Dec 2026: degasser only on the RO permeate - every degasser key defaults to "post"
+    for key, default_loc in (("degasser", "post"), ("feed_degasser", "post"), ("pre_degasser", "post"),
                              ("permeate_degasser", "post"), ("post_degasser", "post"),
                              ("product_degasser", "post"), ("interstage_degasser", "interstage")):
         for src in (input_data.get(key), cond.get(key)):
             d = _cfg_dict(src)
             if d:
                 loc = _location(d) or default_loc
+                if loc == "pre":
+                    loc = "post"                   # FIX 14 Dec 2026: no degasser on the RO feed
                 if loc == "interstage" and not two_pass:
                     loc = "post"
                 if not out[f"{loc}_degasser"]:
                     out[f"{loc}_degasser"] = d
+    # FIX 14 Dec 2026: a co2_degassing tick on the feed dosing block -> permeate degasser
+    if _truthy(out["pre"].get("co2_degassing")):
+        out["pre"] = {k: v for k, v in out["pre"].items() if k != "co2_degassing"}
+        if not out["post_degasser"]:
+            out["post_degasser"] = {"enabled": True}
     return out
 
 
@@ -425,7 +434,8 @@ class SystemEngine:
         """
         from conditioning import condition_water, co2_from_ph, _num
         cfg = _resolve_conditioning(input_data, two_pass=two_pass)
-        pre, degas = cfg["pre"], cfg["pre_degasser"]
+        # FIX 14 Dec 2026: degasser only on the RO permeate; the feed gets acid / caustic dosing only
+        pre, degas = cfg["pre"], {}
         feed_ph = _num(feed.get("ph", feed.get("pH")), 7.0)
         co2_in = feed.get("co2") or feed.get("carbon_dioxide") or co2_from_ph(ions.get("HCO3", 0.0), feed_ph)
         if not (pre.get("enabled") or degas.get("enabled") or pre.get("co2_degassing")):

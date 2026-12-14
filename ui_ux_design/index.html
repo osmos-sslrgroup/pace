@@ -3317,6 +3317,70 @@
     })();
     </script>
 
+    <!-- ===== Degasser on the RO permeate only (added 14 Dec 2026) =====
+         Paste just before </body>, after the other add-on blocks.
+         Goes with apply_degasser_permeate_fix.py (system_engine.py), which makes the server
+         apply every degasser to the RO permeate.
+
+         - Renames the switch to "Degasser / Decarbonator Tower (RO permeate)" and adds one line:
+           "RO permeate -> degasser -> NaOH -> final product".
+         - Every calculation, projection, ageing and report request sends
+               degasser = {enabled, efficiency, residual_co2_mg_l, location: "post"}
+           from the switch and its two inputs (calc-degasser-eff, calc-degasser-residual),
+           and removes any feed-side degasser key the page may send.
+         - The two-pass "Interstage Conditioning > CO2 Degassing" (between pass 1 and pass 2)
+           is not touched. -->
+    <script>
+    (function () {
+        "use strict";
+        const $ = id => document.getElementById(id);
+        const API = /\/api\/(calculate-system|calculate-system-physics|generate-calculation-report|simulate-aging)\b/;
+
+        function install() {
+            const en = $("calc-degasser-enable"), box = $("calc-degasser-options");
+            if (!en || !box) return false;
+            if ($("calc-degasser-where")) return true;
+            const row = en.closest("div");
+            const lbl = row && Array.from(row.querySelectorAll("span")).find(s => /degasser/i.test(s.textContent || ""));
+            if (lbl) lbl.textContent = "Degasser / Decarbonator Tower (RO permeate)";
+            const note = document.createElement("div");
+            note.id = "calc-degasser-where";
+            note.style.cssText = "font-size:0.78rem;color:var(--text-secondary,#64748b);margin:0 0 0.6rem;";
+            note.textContent = "RO permeate → degasser → NaOH (permeate pH adjustment) → final product";
+            box.insertBefore(note, box.firstChild);
+            return true;
+        }
+        if (!install()) {
+            const mo = new MutationObserver(() => { if (install()) mo.disconnect(); });
+            mo.observe(document.documentElement, { childList: true, subtree: true });
+        }
+
+        const _fetch = window.fetch.bind(window);
+        window.fetch = function (input, init) {
+            try {
+                const url = typeof input === "string" ? input : (input && input.url) || "";
+                const en = $("calc-degasser-enable");
+                if (en && API.test(url) && init && typeof init.body === "string" && init.body.trim().startsWith("{")) {
+                    const body = JSON.parse(init.body);
+                    const num = (id, d) => { const v = parseFloat(($(id) || {}).value); return isNaN(v) ? d : v; };
+                    ["feed_degasser", "pre_degasser", "permeate_degasser", "post_degasser"].forEach(k => { delete body[k]; });
+                    const fc = body.conditioning && body.conditioning.feed_conditioning;
+                    if (fc && typeof fc === "object") delete fc.co2_degassing;
+                    if (body.feed_conditioning && typeof body.feed_conditioning === "object") delete body.feed_conditioning.co2_degassing;
+                    body.degasser = en.checked ? {
+                        enabled: true,
+                        efficiency: num("calc-degasser-eff", 95),              // %
+                        residual_co2_mg_l: num("calc-degasser-residual", 5),
+                        location: "post"
+                    } : null;
+                    init = Object.assign({}, init, { body: JSON.stringify(body) });
+                }
+            } catch (e) { /* send the request unchanged */ }
+            return _fetch(input, init);
+        };
+    })();
+    </script>
+
 </body>
 </html>
 
