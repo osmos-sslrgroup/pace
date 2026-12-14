@@ -21,6 +21,7 @@ import copy
 from typing import Dict, List, Any, Optional, Tuple
 
 from calc_engine import ROEngine, normalize_elements_per_vessel
+from calc_engine import TORAY_AGING, TORAY_AGING_ALIAS, WATER_TYPE_LABELS   # 14 Dec 2026
 from membrane_database import MembraneDatabase
 
 # ---------------------------------------------------------------------------
@@ -985,6 +986,168 @@ class PhysicsAgingEngine:
         }
 
     # ------------------------------------------------------------------
+    # 14 Dec 2026 - Year-wise projection on the Toray DS2 basis (TORAY_AGING)
+    # ------------------------------------------------------------------
+
+    def run_toray_projection(self, baseline_ro_result, feed_ions, temp_c, membrane_model,
+                             stages, vessels_per_stage, elements_per_vessel,
+                             target_recovery_pct, feed_flow_m3h, n_years=5,
+                             recycle_feed_ions=None, enable_booster=None,
+                             interboost_dp_bar=None, bulk_si=None, source_type=None):
+        """
+        Year-wise projection as Toray DS2 does it:
+          - permeate flow held at the design value; feed pressure solved each year
+          - water permeability A x flow factor(year) / flow factor(Year 0)
+            (the Year-0 factor is already in the baseline, so only the change is applied)
+          - salt permeability B x (1 + SPI)^year
+          - energy per m3 in proportion to feed pressure; no CIP, no membrane replacement
+        Returns the same keys as run_physics_projection(), so the UI and report work unchanged.
+        """
+        src = str(source_type or "").strip().upper()
+        src = TORAY_AGING_ALIAS.get(src, src)
+        basis = TORAY_AGING.get(src)
+        label = WATER_TYPE_LABELS.get(src, src or "not set")
+
+        bsum = baseline_ro_result["summary"]
+        P0, Q0, TDS0, SEC0 = (bsum["feed_pressure_bar"], bsum["perm_flow"],
+                              bsum["perm_tds"], bsum["sec_kwh_m3"])
+        r_sys = bsum["total_recovery"]
+        snap0 = self._toray_snap(0, P0, Q0, r_sys, TDS0, SEC0, 1.0, 1.0, 1.0, 1.0,
+                                 bsum.get("total_dp_bar", 0.0), bsum.get("total_tmp_bar", 0.0), bulk_si)
+
+        def _result(snaps, monthly, msg=None, flow_rel=None, spi=0.0, extrap=None):
+            out = {"annual_snapshots": snaps, "baseline": snaps[0], "cip_events": [],
+                   "replacement_events": [], "dominant_mechanism": "n/a (Toray basis)",
+                   "monthly_profile": monthly, "element_autopsy": {}, "mechanism_totals": {},
+                   "end_of_life_month": None, "baseline_pressure_bar": round(P0, 2),
+                   "baseline_npf": 1.0, "aging_basis": "toray", "aging_water_type": label,
+                   "spi_pct_per_yr": spi * 100.0, "flow_rel": flow_rel or [1.0],
+                   "extrapolated_years": extrap or []}
+            if msg:
+                out["aging_message"] = msg
+            return out
+
+        if not basis:
+            return _result([snap0], [], msg=f"No Toray ageing data yet for {label} - "
+                                            "year-wise projection not available for this water type")
+
+        ff = list(basis["flow_factor"])
+        flow_rel = [a / ff[0] for a in ff]
+        spi = basis["spi_pct_per_yr"] / 100.0
+        extrapolated = []
+        while len(flow_rel) <= n_years:                 # beyond Year 5: last step carried, FLAGGED
+            flow_rel.append(flow_rel[-1] * flow_rel[-1] / flow_rel[-2])
+            extrapolated.append(len(flow_rel) - 1)
+
+        membrane = MembraneDatabase.get_ro_membrane(membrane_model)
+        ions = recycle_feed_ions or feed_ions
+        p_perm = bsum.get("permeate_pressure_bar", 0.0) or 0.0
+        if enable_booster is None:
+            enable_booster = bsum.get("enable_booster", False)
+        if interboost_dp_bar is None:
+            interboost_dp_bar = bsum.get("interboost_dp_bar")
+        epv_l, _ = _epv_layout(elements_per_vessel, stages)
+        B0 = membrane["permeability_B"]
+        # Flow and recovery of THIS pass (2-pass: summary holds system values, stages hold pass 1)
+        q_feed = bsum.get("feed_flow") or feed_flow_m3h
+        st_perm = sum(s.get("perm_flow", 0.0) for s in baseline_ro_result.get("stages", []))
+        r0 = st_perm / q_feed if (st_perm > 0 and q_feed > 0) else r_sys
+
+        def _params(A, B):
+            return {(s + 1, e + 1): {"A": A, "B": B} for s in range(stages) for e in range(epv_l[s])}
+
+        def _run(P, params):
+            return self.ro_engine.simulate_system(
+                q_feed, P, ions, temp_c, membrane_model, stages, vessels_per_stage,
+                elements_per_vessel, aged_params=params, permeate_pressure_bar=p_perm,
+                enable_booster=enable_booster, interboost_dp_bar=interboost_dp_bar)
+
+        def _ndp(res):
+            els = res.get("elements", [])
+            return (sum(e.get("ndp", 0.0) for e in els) / len(els)) if els else 0.0
+
+        # 1) A0 that reproduces the Year-0 baseline (recovery r0 at P0); includes the Year-0 factor
+        A_lo, A_hi = membrane["permeability_A"] * 0.2, membrane["permeability_A"] * 5.0
+        for _ in range(40):
+            A_mid = (A_lo + A_hi) / 2.0
+            try:
+                rec = _run(P0, _params(A_mid, B0))["summary"]["total_recovery"]
+            except Exception:
+                A_hi = A_mid
+                continue
+            if rec < r0:
+                A_lo = A_mid
+            else:
+                A_hi = A_mid
+        A0 = (A_lo + A_hi) / 2.0
+        res0 = _run(P0, _params(A0, B0))
+        tds_eng0 = max(res0["summary"]["perm_tds"], 1e-9)
+        ndp0 = _ndp(res0) or 1.0
+
+        # 2) Each year: aged A and B, solve the feed pressure that gives the same recovery
+        snaps = [snap0]
+        for y in range(1, n_years + 1):
+            params = _params(A0 * flow_rel[y], B0 * (1.0 + spi) ** y)
+            P_lo, P_hi = P0 * 0.9, P0 * 2.0
+            res = None
+            for _ in range(50):
+                P_mid = (P_lo + P_hi) / 2.0
+                res = _run(P_mid, params)
+                rec = res["summary"]["total_recovery"]
+                if abs(rec - r0) < 1e-5:
+                    break
+                if rec < r0:
+                    P_lo = P_mid
+                else:
+                    P_hi = P_mid
+            s = res["summary"]
+            Py = s["feed_pressure_bar"]
+            tds_y = TDS0 * s["perm_tds"] / tds_eng0          # anchored to the Year-0 report TDS
+            snap = self._toray_snap(y, Py, Q0, r_sys, tds_y, SEC0 * Py / P0, flow_rel[y],
+                                    (1.0 + spi) ** y, tds_y / max(TDS0, 1e-9),
+                                    (_ndp(res) or ndp0) / ndp0,
+                                    s.get("total_dp_bar", 0.0), s.get("total_tmp_bar", 0.0), bulk_si)
+            snap["extrapolated"] = y in extrapolated
+            snaps.append(snap)
+
+        # Monthly profile for the Ageing tab: straight line between year ends
+        flux0 = bsum.get("avg_flux_lmh", 0.0) or 0.0
+        monthly = []
+        for y in range(1, n_years + 1):
+            a, b = snaps[y - 1], snaps[y]
+            for m in range(12):
+                f = (m + 1) / 12.0
+                p_m = a["feed_pressure_bar"] + (b["feed_pressure_bar"] - a["feed_pressure_bar"]) * f
+                monthly.append({
+                    "month": (y - 1) * 12 + m + 1,
+                    "p_feed_bar": round(p_m, 2),
+                    "npf": round(a["npf"] + (b["npf"] - a["npf"]) * f, 4),
+                    "nsr": round(a["nsp"] + (b["nsp"] - a["nsp"]) * f, 4),
+                    "delta_p_ratio": round(p_m / max(P0, 0.1), 3),
+                    "flux_lmh": round(flux0, 1),
+                    "recovery_pct": round(r_sys * 100.0, 2),
+                    "cip_event": False,
+                    "fri": 0.0,
+                })
+        return _result(snaps, monthly, flow_rel=flow_rel[:n_years + 1], spi=spi, extrap=extrapolated)
+
+    def _toray_snap(self, y, P, Q, r, tds, sec, npf, b_rel, nsp, ndp_ratio, dp, tmp, bulk_si):
+        """One year-wise row with every key the UI and the report read."""
+        bsi = bulk_si or {}
+        row = {"year": y, "perm_flow": Q, "recovery": r, "feed_pressure_bar": P,
+               "dp_bar": dp, "tmp_bar": tmp, "perm_tds": tds, "sec_kwh_m3": sec,
+               "npf": npf, "nsp": nsp, "nsp_fouling": 1.0, "ndp_ratio": ndp_ratio,
+               "fri": 0.0, "b_irr": b_rel,
+               "rc_avg": 0.0, "rb_avg": 0.0, "rs_avg": 0.0, "rn_avg": 0.0, "rcomp": 0.0,
+               "cip_triggered": False, "replacement_triggered": False, "cip_count": 0,
+               "dominant_mechanism": "none", "flow_factor_rel": npf,
+               "sp_increase_pct": round((b_rel - 1.0) * 100.0, 2)}
+        for k in ("calcite", "gypsum", "barite", "silica"):
+            row[f"si_{k}_bulk"] = bsi.get(k, 0.0)
+            row[f"si_{k}_wall"] = bsi.get(k, 0.0)
+        return row
+
+    # ------------------------------------------------------------------
     # Spatial transport solver (NZ-segment axial model)
     # ------------------------------------------------------------------
 
@@ -1613,7 +1776,8 @@ class PhysicsAgingEngine:
         # tracks chemical degradation (B-value increase) without being fully
         # suppressed by system-level hydraulic flux flattening, we explicitly
         # scale the salt passage by the average chemical degradation factor.
-        TDS_y = s["perm_tds"] * B_IRR_avg
+        # FIX 14 Dec 2026: B_IRR is already in the membrane B (aged_params) - it was counted twice
+        TDS_y = s["perm_tds"]
 
         # NSP: ASTM D4516-19a normalised salt passage — constant-flow mode
         #
