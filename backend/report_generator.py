@@ -200,6 +200,25 @@ def _ions_tds(ions):
     return sum(v for k, v in (ions or {}).items() if k not in ('B', 'CO2') and isinstance(v, (int, float)))
 
 
+def _pd_get(pd, *keys):
+    """First non-empty value among the given project_details keys (14 Dec 2026)."""
+    for k in keys:
+        v = (pd or {}).get(k)
+        if v is not None and str(v).strip():
+            return str(v).strip()
+    return ''
+
+
+def _fmt_date(v):
+    """'2026-12-12' (HTML date input) -> '12/12/2026'; any other text unchanged."""
+    if not v:
+        return ''
+    try:
+        return datetime.strptime(str(v)[:10], '%Y-%m-%d').strftime('%d/%m/%Y')
+    except ValueError:
+        return str(v)
+
+
 def _pass_feed_ions(sr):
     """
     Ions of the water actually fed to pass 1:
@@ -892,29 +911,31 @@ class ReportGenerator:
 
     def _page_system_overview(self, doc, sr):
         """Build the RO cover and system overview section including project info and flow diagram."""
-        pd = sr.get('project_details', {})
-        proj_name = pd.get('name') or sr.get('project_name', 'PACE Report')
+        pd = sr.get('project_details') or {}
+        proj_name = _pd_get(pd, 'name', 'project_name', 'projectName') or sr.get('project_name') or 'PACE Report'
         _add_header_block(doc, proj_name)
         _heading(doc, 'RO Summary Report', size=16)
 
-        # ── Project Information Table ──
+        # ── Project Information Table (FIX 14 Dec 2026: Project Info tab fields) ──
         if pd:
             _heading(doc, 'Project Information', size=11)
-
-            # Combine names if present
-            full_name = f"{pd.get('firstName', '')} {pd.get('lastName', '')}".strip()
-
+            user_name = f"{pd.get('firstName', '')} {pd.get('lastName', '')}".strip()
+            join = lambda a, b: ' – '.join(x for x in (a, b) if x)
             pd_rows = [
-                ['Project Name', proj_name],
-                ['Prepared By', full_name or '—'],
-                ['Company', pd.get('company') or '—'],
-                ['Email', pd.get('email') or '—'],
-                ['Office', pd.get('office') or '—'],
-                ['Mobile', pd.get('mobile') or '—'],
-                ['Address', f"{pd.get('street', '')}, {pd.get('city', '')}, {pd.get('country', '')}".strip(", ") or '—'],
+                ('Project Name', proj_name),
+                ('Project ID',   _pd_get(pd, 'project_id', 'projectId')),
+                ('Company',      _pd_get(pd, 'company')),
+                ('Customer',     _pd_get(pd, 'customer')),
+                ('Country',      _pd_get(pd, 'country')),
+                ('Prepared By',  _pd_get(pd, 'engineer', 'prepared_by', 'preparedBy') or user_name),
+                ('Username',     _pd_get(pd, 'username', 'userName')),
+                ('Prepared For', _pd_get(pd, 'prepared_for', 'preparedFor', 'client')),
+                ('Case',         join(_pd_get(pd, 'case_no', 'caseNo'), _pd_get(pd, 'case_desc', 'caseDesc'))),
+                ('Revision',     join(_pd_get(pd, 'revision', 'rev'), _pd_get(pd, 'rev_desc', 'revDesc'))),
+                ('Run Date',     _fmt_date(_pd_get(pd, 'run_date', 'runDate'))),
+                ('PACE Version', _pd_get(pd, 'pace_version', 'paceVersion')),
             ]
-
-            _prop_table(doc, pd_rows)
+            _prop_table(doc, [(l, v) for l, v in pd_rows if v])
             _spacer(doc)
 
         _heading(doc, 'RO System Flow Diagram', size=11)
@@ -1918,7 +1939,8 @@ class ReportGenerator:
         doc   = self._setup_doc()
         sr    = system_results
         train = sr.get('technology_train', '1P-RO')
-        proj  = sr.get('project_name', 'PACE Report')
+        pd    = sr.get('project_details') or {}
+        proj  = _pd_get(pd, 'name', 'project_name', 'projectName') or sr.get('project_name') or 'PACE Report'
         fw    = sr.get('feed_water_used', {})
 
         ro_results   = sr.get('ro_results')
@@ -1979,7 +2001,7 @@ class ReportGenerator:
             self._page_physics_projection(doc, physics_res, proj, selected_year=selected_yr)
 
         # Footer
-        _add_footer(doc, proj, self.today)
+        _add_footer(doc, proj, _fmt_date(_pd_get(pd, 'run_date', 'runDate')) or self.today)
 
         doc.save(output_path)
         plt.close('all')

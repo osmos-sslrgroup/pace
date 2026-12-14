@@ -3213,6 +3213,110 @@
         };
     })();
     </script>
+    <!-- ===== Project Info -> report, and membrane recommendation after a calculation (added 14 Dec 2026) =====
+         Paste just before </body>, AFTER all the other add-on script blocks
+         (antiscalant, elements per stage, feed pre-treatment, recycle flow, water type).
+
+         1. Project Info in the report
+            The report request carried only part of the Project Info tab (name, company).
+            This block reads every Project Info field when "Generate Preview" / "Download PDF" is pressed
+            and sends it as  project_details  (plus project_name for the page footer):
+              proj-name, proj-id, proj-company, proj-customer, proj-country,
+              proj-engineer, proj-username, proj-client (Prepared For),
+              proj-case-no, proj-case-desc, proj-revision, proj-rev-desc,
+              proj-date (Run Date), proj-date-created, proj-date-revised, proj-pace-version, proj-notes
+            Needs the 14 Dec report_generator.py change to print them.
+
+         2. Membrane Recommendation tab
+            The tab was filled only by the separate "Recommend Membrane" button, so after
+            "Run Detailed Calculation" it stayed at "--".  After every successful calculation
+            (with or without Year-Wise Performance) this block now calls the page's own
+            fetchMembraneRecommendation() once, so the tab is filled with the same design.
+            If /api/recommend-membrane fails, the server's error is written into the tab
+            instead of leaving "--", so the cause can be seen. -->
+    <script>
+    (function () {
+        "use strict";
+        const $ = id => document.getElementById(id);
+        const val = id => { const e = $(id); return e ? String(e.value || "").trim() : ""; };
+
+        // ---- 1. Project Info fields -> project_details ---------------------------------------
+        function projectInfo() {
+            const pi = {
+                name: val("proj-name"), project_id: val("proj-id"),
+                company: val("proj-company"), customer: val("proj-customer"), country: val("proj-country"),
+                engineer: val("proj-engineer"), username: val("proj-username"), prepared_for: val("proj-client"),
+                case_no: val("proj-case-no"), case_desc: val("proj-case-desc"),
+                revision: val("proj-revision"), rev_desc: val("proj-rev-desc"),
+                run_date: val("proj-date"), date_created: val("proj-date-created"),
+                date_revised: val("proj-date-revised"), pace_version: val("proj-pace-version"),
+                notes: val("proj-notes")
+            };
+            Object.keys(pi).forEach(k => { if (!pi[k]) delete pi[k]; });
+            return pi;
+        }
+
+        // ---- 2. recommender error shown in the tab -------------------------------------------
+        const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+        function showRecError(msg) {
+            msg = String(msg || "unknown error").slice(0, 400);
+            if ($("membrane-best-model")) $("membrane-best-model").textContent = "--";
+            if ($("membrane-best-desc")) $("membrane-best-desc").textContent = "Recommender failed - see message below.";
+            if ($("membrane-candidates-list")) {
+                $("membrane-candidates-list").innerHTML =
+                    `<div style="padding:1rem;color:#b91c1c;font-size:0.85rem;"><b>/api/recommend-membrane error:</b><br>${esc(msg)}</div>`;
+            }
+            console.warn("[PACE] recommend-membrane:", msg);
+        }
+
+        const REPORT = /\/api\/generate-calculation-report\b/;
+        const CALC = /\/api\/(calculate-system|calculate-system-physics)\b/;
+        const REC = /\/api\/recommend-membrane\b/;
+        let recBusy = false, lastAuto = 0;
+
+        const _fetch = window.fetch.bind(window);
+        window.fetch = function (input, init) {
+            const url = typeof input === "string" ? input : (input && input.url) || "";
+            try {
+                if (REPORT.test(url) && init && typeof init.body === "string" && init.body.trim().startsWith("{")) {
+                    const body = JSON.parse(init.body);
+                    const pi = projectInfo();
+                    // page fields win over whatever script.js put in project_details
+                    body.project_details = Object.assign({}, body.project_details || {}, pi);
+                    if (pi.name) body.project_name = pi.name;
+                    init = Object.assign({}, init, { body: JSON.stringify(body) });
+                }
+            } catch (e) { /* send the request unchanged */ }
+
+            const pr = _fetch(input, init);
+
+            if (REC.test(url)) {
+                recBusy = true;
+                pr.then(res => {
+                    if (!res.ok) {
+                        return res.clone().text().then(t => {
+                            let m = t;
+                            try { m = JSON.parse(t).detail || t; } catch (e) { /* plain text */ }
+                            showRecError(`HTTP ${res.status}: ${m}`);
+                        });
+                    }
+                }).catch(e => showRecError(e && e.message)).finally(() => { recBusy = false; });
+            } else if (CALC.test(url)) {
+                pr.then(res => {
+                    if (!res.ok || recBusy || typeof window.fetchMembraneRecommendation !== "function") return;
+                    if (Date.now() - lastAuto < 5000) return;       // no loop if the recommender itself runs a calculation
+                    lastAuto = Date.now();
+                    setTimeout(() => {
+                        try { window.fetchMembraneRecommendation(); }
+                        catch (e) { showRecError(e && e.message); }
+                    }, 400);
+                }).catch(() => {});
+            }
+            return pr;
+        };
+    })();
+    </script>
+
 </body>
 </html>
 
