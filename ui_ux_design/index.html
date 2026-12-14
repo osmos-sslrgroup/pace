@@ -3389,7 +3389,7 @@
          (Database sheet). Do not edit the data by hand: change the Excel and run the script again.
 
          Paste just before </body>, after the other add-on blocks. It adds a "Find Permionics
-         equivalent" card at the top of CALCULATION > MEMBRANE RECOMMENDATION:
+         equivalent" card in PROCESS REC, below "Required Pre-treatment Guidelines" (moved 14 Dec 2026):
            1. Brand  2. Model  -> the selected membrane's datasheet values
            -> Permionics equivalents, closest first (RO: permeate flow, UF: active area),
               graded Close <= 10 %, Comparable 10-25 %, Nearest > 25 %.
@@ -3468,12 +3468,14 @@
         // ---- card ----------------------------------------------------------------------------------
         function build() {
             if ($("eqf-card")) return true;
-            const host = $("calc-content-membrane");
+            // EQF_IN_PROCESS_REC 14 Dec 2026: shown in PROCESS REC, below "Required Pre-treatment Guidelines"
+            const host = document.querySelector("#process-dashboard-view > main");
             if (!host) return false;
             const card = document.createElement("section");
             card.className = "card";
             card.id = "eqf-card";
-            card.style.marginBottom = "1rem";
+            card.style.marginBottom = "0";
+            card.style.boxShadow = "0 4px 20px rgba(0,0,0,0.15)";   // same as the other PROCESS REC cards
             card.innerHTML =
                 `<div class="card-header"><h2 class="card-title">Find Permionics Equivalent</h2></div>` +
                 `<div class="eqf-body">` +
@@ -3489,7 +3491,7 @@
                 `<p class="eqf-note">Match: Close ≤ 10 % · Comparable 10–25 % · Nearest &gt; 25 % difference in permeate flow (RO) or active area (UF). ` +
                 `Nearest equivalent based on published datasheets at each manufacturer's standard test conditions; confirm the selection with Permionics.</p>` +
                 `</div>`;
-            host.insertBefore(card, host.firstChild);
+            host.appendChild(card);
 
             const bSel = $("eqf-brand"), mSel = $("eqf-model");
             bSel.innerHTML = brandNames.map(b => `<option value="${esc(b)}">${esc(b)}</option>`).join("");
