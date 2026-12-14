@@ -568,30 +568,49 @@ def _insert_two_charts(doc, buf1, buf2, width_in=3.0):
 # ─────────────────────────────────────────────────────────────────────────────
 
 def _add_header_block(doc, proj_name):
-    """Add the company branding header table to the document."""
-    tbl = doc.add_table(rows=1, cols=2)
-    tbl.autofit = True
-    left = tbl.rows[0].cells[0]
-    left.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
-
-    # Try inserting logo, fallback to text
+    """
+    Company logo + PACE title in the PAGE HEADER of every section, so it repeats on every
+    page of the report (FIX 14 Dec 2026 - it was a table in the body of page 1 only).
+    """
     logo_path = os.path.join(os.path.dirname(__file__), 'assets', 'permionics_logo.png')
-    if os.path.exists(logo_path):
-        p = left.paragraphs[0]
-        p.alignment = WD_ALIGN_PARAGRAPH.LEFT
-        run = p.add_run()
-        run.add_picture(logo_path, width=Inches(1.8))
-    else:
-        _cell_text(left, 'PERMIONICS MEMBRANES PVT. LTD.', bold=True, size=13, color=BRAND_COLOR)
-
-    right = tbl.rows[0].cells[1]
-    right.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
-    p = right.paragraphs[0]; p.alignment = WD_ALIGN_PARAGRAPH.RIGHT
-    _run(p, 'PACE: PERMIONICS ANALYTICAL CALCULATION ENGINE\n', bold=True, size=9, color=BRAND_COLOR)
-    _run(p, 'Customized Membrane Solutions', size=8, color=BLACK)
-    for c in [left, right]:
-        _set_cell_border(c, **_no_border())
-    _hr(doc)
+    for section in doc.sections:
+        header = section.header
+        header.is_linked_to_previous = False
+        if header.tables:                      # already added (function called twice)
+            continue
+        section.header_distance = Cm(0.8)
+        first_p = header.paragraphs[0] if header.paragraphs else None
+        width = section.page_width - section.left_margin - section.right_margin
+        tbl = header.add_table(rows=1, cols=2, width=width)
+        tbl.autofit = True
+        left = tbl.rows[0].cells[0]
+        left.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
+        if os.path.exists(logo_path):
+            p = left.paragraphs[0]
+            p.alignment = WD_ALIGN_PARAGRAPH.LEFT
+            p.add_run().add_picture(logo_path, width=Inches(1.8))
+        else:
+            _cell_text(left, 'PERMIONICS MEMBRANES PVT. LTD.', bold=True, size=13, color=BRAND_COLOR)
+        right = tbl.rows[0].cells[1]
+        right.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
+        p = right.paragraphs[0]; p.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+        _run(p, 'PACE: PERMIONICS ANALYTICAL CALCULATION ENGINE\n', bold=True, size=9, color=BRAND_COLOR)
+        _run(p, 'Customized Membrane Solutions', size=8, color=BLACK)
+        for c in [left, right]:
+            _set_cell_border(c, **_no_border())
+        # thin rule under the logo (a header must end with a paragraph anyway)
+        rule = header.add_paragraph()
+        rule.paragraph_format.space_before = Pt(0)
+        rule.paragraph_format.space_after = Pt(0)
+        pPr = rule._p.get_or_add_pPr()
+        pBdr = OxmlElement('w:pBdr')
+        bot = OxmlElement('w:bottom')
+        bot.set(qn('w:val'), 'single'); bot.set(qn('w:sz'), '4')
+        bot.set(qn('w:space'), '1'); bot.set(qn('w:color'), '7F7F7F')
+        pBdr.append(bot); pPr.append(pBdr)
+        # drop the empty paragraph Word puts at the top of a new header
+        if first_p is not None and not first_p.text.strip():
+            first_p._p.getparent().remove(first_p._p)
 
 
 def _add_footer(doc, proj_name, date_str):
