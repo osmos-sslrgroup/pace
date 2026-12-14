@@ -1056,7 +1056,26 @@ def _run_projection_core(
     except Exception as e:
         print("Error calculating bulk concentrate SI in server.py:", e)
 
-    physics_results = phys_engine.run_physics_projection(
+    # 14 Dec 2026 (TORAY_AGING): Year-wise projection on the Toray DS2 basis by default.
+    # feed_water.aging_basis = "physics" keeps the old fouling-model projection.
+    aging_basis = str((feed or {}).get("aging_basis") or "toray").strip().lower()
+    physics_results = phys_engine.run_toray_projection(
+        baseline_ro_result  = baseline_ro,
+        feed_ions           = ions,
+        temp_c              = temp_c,
+        membrane_model      = membrane,
+        stages              = stages,
+        vessels_per_stage   = vessels_per_stage,
+        elements_per_vessel = elements_per_vessel,
+        target_recovery_pct = target_recovery_pct,
+        feed_flow_m3h       = target_flow_m3h,
+        n_years             = n_years,
+        recycle_feed_ions   = recycle_feed_ions,
+        enable_booster      = enable_booster,
+        interboost_dp_bar   = interboost_dp_bar,
+        bulk_si             = bulk_si,
+        source_type         = source_type,
+    ) if aging_basis == "toray" else phys_engine.run_physics_projection(
         baseline_ro_result  = baseline_ro,
         feed_ions           = ions,
         temp_c              = temp_c,
