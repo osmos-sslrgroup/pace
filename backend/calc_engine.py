@@ -220,6 +220,46 @@ WATER_TYPE_LABELS = {
 }
 _MIN_CONC_REF_8IN = 3.63     # 8" datasheet value (16 gpm); 4" elements scale their own datasheet value by tbl / 3.63
 
+# ---------------------------------------------------------------------------------------------
+# 14 Dec 2026 - TORAY DS2 AGEING BASIS by Feed Water Type (Toray DS2 runs, 14 Dec 2026)
+#   flow_factor[y]  = Toray "Flow Allowance" at age y years (y = 0..5), as printed by Toray
+#   spi_pct_per_yr  = Toray "SPI %/yr" (salt-passage increase, compounded)
+#   Same for every membrane model / DS2 version checked (TM720D-400 / -440; DS2 2.2.3 / 2.3.3).
+#   Year 0 is used in every calculation; Years 1-5 by the year-wise projection.
+# ---------------------------------------------------------------------------------------------
+TORAY_AGING = {
+    "RO_PERMEATE":    {"flow_factor": [0.977, 0.970, 0.962, 0.955, 0.947, 0.940], "spi_pct_per_yr": 5.0},
+    "WELL_WATER":     {"flow_factor": [0.923, 0.898, 0.873, 0.848, 0.824, 0.800], "spi_pct_per_yr": 10.0},
+    "SURFACE_SDI3":   {"flow_factor": [0.923, 0.898, 0.873, 0.848, 0.824, 0.800], "spi_pct_per_yr": 10.0},
+    "SURFACE":        {"flow_factor": [0.903, 0.872, 0.840, 0.809, 0.779, 0.750], "spi_pct_per_yr": 15.0},
+    "SEAWATER":       {"flow_factor": [0.945, 0.919, 0.881, 0.850, 0.824, 0.800], "spi_pct_per_yr": 7.0},
+    "WASTEWATER":     {"flow_factor": [0.861, 0.819, 0.774, 0.731, 0.689, 0.650], "spi_pct_per_yr": 20.0},
+    "WASTEWATER_UF":  {"flow_factor": [0.882, 0.846, 0.807, 0.770, 0.734, 0.700], "spi_pct_per_yr": 15.0},
+    # Not yet received from Toray - FILL before use (until then: 1.000 and a warning):
+    "SEAWATER_BEACH":      None,   # Sea Well
+    "RO_PERMEATE_HIGH_PH": None,   # RO Permeate (High pH)
+}
+TORAY_AGING_ALIAS = {"LOW_TDS": "WELL_WATER", "BRACKISH_GW": "WELL_WATER"}   # old hidden PACE types
+
+
+def toray_aging(source_type: str = None):
+    """(code, basis dict or None, Toray label) for a Feed Water Type code."""
+    src = str(source_type or "").strip().upper()
+    src = TORAY_AGING_ALIAS.get(src, src)
+    return src, TORAY_AGING.get(src), WATER_TYPE_LABELS.get(src, src or "not set")
+
+
+def toray_flow_factor(source_type: str = None, year: int = 0):
+    """
+    Toray flow factor for the water type at the given age (default Year 0) -> (factor, basis_text).
+    No water type sent, or no Toray data yet -> 1.0 (clean membrane); the basis text says so.
+    """
+    src, basis, label = toray_aging(source_type)
+    if not basis:
+        return 1.0, f"{label}: no Toray flow factor yet - clean membrane (1.000) used"
+    ff = basis["flow_factor"]
+    return float(ff[min(max(int(year), 0), len(ff) - 1)]), f"Toray DS2 - {label}"
+
 
 def min_conc_flow_m3h(membrane: Dict[str, Any], source_type: str = None):
     """
@@ -599,7 +639,8 @@ class ROEngine:
                          max_flux_lmh: float = None,
                          A_override: float = None,
                          B_override: float = None,
-                         perm_pressure_bar: float = 0.0) -> Dict[str, Any]:
+                         perm_pressure_bar: float = 0.0,
+                         flow_factor: float = 1.0) -> Dict[str, Any]:
         """
         Simulate a single RO/NF element performance.
         Self-consistent mass-balanced solver for flux and permeate concentration.
@@ -612,7 +653,9 @@ class ROEngine:
         perm_flow_m3h = feed_flow_m3h * recovery
         conc_flow_m3h = feed_flow_m3h - perm_flow_m3h
         
-        A = A_override if A_override is not None else membrane["permeability_A"]
+        # 14 Dec 2026 (TORAY_AGING): Toray Year-0 flow factor on the database A only. An aged A
+        # from the year-wise projection (A_override) already contains it - not applied twice.
+        A = A_override if A_override is not None else membrane["permeability_A"] * flow_factor
         B = B_override if B_override is not None else membrane["permeability_B"]
         area = membrane["active_area_m2"]
         sigmas = membrane.get("sigma", {})
@@ -849,6 +892,12 @@ class ROEngine:
         interstage_loss_bar = 0.0 if interstage_loss_bar is None else max(0.0, float(interstage_loss_bar))
         # FIX 28 Nov: minimum concentrate flow from the feed source
         min_conc_limit, min_conc_basis = min_conc_flow_m3h(membrane, source_type)
+        # 14 Dec 2026 (TORAY_AGING): Toray Year-0 flow factor of the Feed Water Type
+        if flow_factor is not None:
+            toray_ff = float(flow_factor)
+            flow_factor_basis = "caller override"
+        else:
+            toray_ff, flow_factor_basis = toray_flow_factor(source_type, 0)
         
         system_results = {
             "stages": [],
@@ -903,7 +952,8 @@ class ROEngine:
                 res = self.simulate_element(
                     vessel_current_flow, vessel_current_pressure, vessel_current_ions,
                     temp_c, membrane, global_elem_idx, beta_cap, max_flux_lmh,
-                    A_override=a_ovr, B_override=b_ovr, perm_pressure_bar=permeate_pressure_bar
+                    A_override=a_ovr, B_override=b_ovr, perm_pressure_bar=permeate_pressure_bar,
+                    flow_factor=toray_ff
                 )
                 
                 # FIX 28 Nov: concentrate flow LEAVING the element vs the feed-source minimum
@@ -1140,6 +1190,15 @@ class ROEngine:
         total_dp_bar = feed_pressure_bar - stage_exit_pressure + total_boost_dp
         total_tmp_bar = feed_pressure_bar - (total_dp_bar / 2.0)
 
+        # 14 Dec 2026 (TORAY_AGING): water type without Toray data -> clean membrane, say so
+        if source_type and flow_factor is None and not toray_aging(source_type)[1] and not aged_params:
+            system_results["warnings"].append({
+                "type": f"No Toray flow factor for {toray_aging(source_type)[2]} - projection uses a clean membrane (1.000)",
+                "element": "System",
+                "limit": 1.0,
+                "value": 1.0
+            })
+
         system_results["summary"] = {
             "total_recovery": system_recovery,
             "feed_flow": feed_flow_m3h,
@@ -1152,6 +1211,9 @@ class ROEngine:
             "interstage_loss_bar": interstage_loss_bar,
             "min_conc_flow_m3h": min_conc_limit,
             "min_conc_flow_basis": min_conc_basis,
+            "water_type": toray_aging(source_type)[2],          # Toray DS2 name, e.g. "Sea Open"
+            "flow_factor": round(toray_ff, 3),                  # Toray Year-0 flow factor
+            "flow_factor_basis": flow_factor_basis,
             "total_dp_bar": round(total_dp_bar, 2),
             "total_tmp_bar": round(total_tmp_bar, 2),
             "hp_pump_power_kw": round(hp_pump_power_kw, 2),
