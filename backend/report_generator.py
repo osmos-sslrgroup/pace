@@ -1085,9 +1085,14 @@ class ReportGenerator:
         ph_rows.append(('Product pH', _phs(sm.get('product_ph'))))
 
         # Detail property table
-        _prop_table(doc, [
+        proj_yr = sm.get('physics_year') or sr.get('physics_selected_year') or 0
+        overview_rows = [
             ('Pass',                       'Pass 1'),
             ('Membrane Model',             sr.get('ro_membrane', '—')),
+        ]
+        if proj_yr and int(proj_yr) > 0:
+            overview_rows.append(('Projection Year', f"Year {int(proj_yr)} (Projected)"))
+        overview_rows.extend([
             ('Number of Elements',         str(n_el)),
             ('Vessels per Stage',          ' | '.join(str(v) for v in vps)),
             ('Elements per Vessel',        ' | '.join(str(e) for e in epv_l)),
@@ -1105,7 +1110,8 @@ class ReportGenerator:
             ('Total Power',                f"{sm.get('total_power_kw', 0):.2f} kW"),
             ('Specific Energy Consumption',f"{sm.get('sec_kwh_m3', 0):.3f} kWh/m³"),
             ('Temperature',                f"{fw.get('temperature', 25):.1f} °C"),
-        ] + ph_rows, widths=(7.5, 6.5))
+        ])
+        _prop_table(doc, overview_rows + ph_rows, widths=(7.5, 6.5))
 
         self._footnote(doc)
 
