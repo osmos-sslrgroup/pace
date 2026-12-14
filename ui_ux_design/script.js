@@ -5276,6 +5276,11 @@ document.addEventListener('DOMContentLoaded', () => {
                 payloadClone.units = window.currentUnits || {
                     flow: 'm3/h', pressure: 'bar', flux: 'LMH', temp: 'C'
                 };
+                const physChk = document.getElementById('calc-physics-enable');
+                const physYrEl = document.getElementById('phys-selected-year');
+                if (physChk && physChk.checked && physYrEl) {
+                    payloadClone.physics_selected_year = parseInt(physYrEl.value, 10) || 0;
+                }
                 
                 const res = await fetch(API_BASE + '/api/generate-calculation-report', {
                     method: 'POST',
