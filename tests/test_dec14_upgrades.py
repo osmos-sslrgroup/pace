@@ -67,7 +67,7 @@ def test_report_project_info_and_logo_in_every_page_header(tmp_path):
 
     # Project Information table values & footer run date
     all_tables_text = "\n".join(
-        f"{row.cells[0].text}|{row.cells[1].text}"
+        "|".join(c.text for c in row.cells)
         for t in doc.tables for row in t.rows if len(row.cells) >= 2
     )
     for expected in ("PRJ-101", "JSW Steel", "Test Engineer", "1 – Base", "1 – Initial", "12/12/2026"):

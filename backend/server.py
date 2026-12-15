@@ -284,6 +284,7 @@ class SystemCalcInput(BaseModel):
     # Physics projection results (attached by JS from window.lastPhysicsResult)
     physics_results: Optional[dict] = None
     physics_selected_year: Optional[int] = 0
+    include_economics: Optional[bool] = False
 
 def _recycle_on(data) -> bool:
     """Recycle is active when a recycle ratio > 0 (with recycle_enabled) or a recycle flow is given."""
@@ -620,6 +621,7 @@ def generate_calc_report(data: SystemCalcInput):
             result["project_details"] = data.project_details
         if input_dict.get("units"):
             result["units"] = input_dict["units"]
+        result["include_economics"] = bool(getattr(data, "include_economics", False))
 
         # Generate .docx to a temp file
         tmp_docx = tempfile.NamedTemporaryFile(

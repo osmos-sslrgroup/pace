@@ -5281,6 +5281,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (physChk && physChk.checked && physYrEl) {
                     payloadClone.physics_selected_year = parseInt(physYrEl.value, 10) || 0;
                 }
+                const incEconChk = document.getElementById('wave-report-include-economics');
+                payloadClone.include_economics = !!(incEconChk && incEconChk.checked);
                 
                 const res = await fetch(API_BASE + '/api/generate-calculation-report', {
                     method: 'POST',

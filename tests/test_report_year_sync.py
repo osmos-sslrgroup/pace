@@ -80,10 +80,52 @@ def test_report_replicates_selected_year_overview_values(tmp_path):
     ReportGenerator().generate_calculation_report(report_result, str(out_docx))
     doc = Document(str(out_docx))
     tables_txt = "\n".join(
-        f"{r.cells[0].text}|{r.cells[1].text}"
-        for t in doc.tables for r in t.rows if len(r.cells) >= 2
+        f"{r.cells[i].text}|{r.cells[i + 1].text}"
+        for t in doc.tables for r in t.rows
+        for i in range(0, len(r.cells) - 1, 2)
     )
     assert "Projection Year|Year 4 (Projected)" in tables_txt
     assert f"Feed Pressure|{ui_summ['feed_pressure_bar']:.1f} bar" in tables_txt
     assert f"Permeate TDS|{ui_summ['perm_tds']:.2f} mg/L" in tables_txt
     assert f"Specific Energy Consumption|{ui_summ['sec_kwh_m3']:.3f} kWh/m³" in tables_txt
+
+    all_headings_and_cells = "\n".join(
+        [p.text for p in doc.paragraphs]
+        + [c.text for t in doc.tables for r in t.rows for c in r.cells]
+    )
+    # Removed sections must not appear
+    assert "Fouling Resistance Breakdown" not in all_headings_and_cells
+    assert "Wall-Level Saturation Indices" not in all_headings_and_cells
+    # Economics omitted unless include_economics is enabled
+    assert "Economic Analysis Summary" not in all_headings_and_cells
+
+
+def test_report_pm_optional_economics_and_permaclean(tmp_path):
+    payload = _sample_payload()
+    payload["economic_params"] = {
+        "electricity_tariff": 7.5, "membrane_cost": 30240.0,
+        "vessel_cost": 48000.0, "pump_cost_kw": 96000.0,
+    }
+    payload["antiscalant_dosed"] = True
+    payload["antiscalant_product"] = "Genesys RC"
+    res = SystemEngine().calculate_system(payload)
+
+    # Without include_economics -> omitted, antiscalant branded as Permaclean
+    out_client = tmp_path / "client_report.docx"
+    ReportGenerator().generate_calculation_report(res, str(out_client))
+    doc_client = Document(str(out_client))
+    client_text = "\n".join(
+        [p.text for p in doc_client.paragraphs]
+        + [c.text for t in doc_client.tables for r in t.rows for c in r.cells]
+    )
+    assert "Economic Analysis Summary" not in client_text
+    assert "Permaclean" in client_text
+    assert "Genesys" not in client_text
+
+    # With include_economics=True -> Economics appears cleanly
+    res["include_economics"] = True
+    out_internal = tmp_path / "internal_report.docx"
+    ReportGenerator().generate_calculation_report(res, str(out_internal))
+    doc_internal = Document(str(out_internal))
+    internal_text = "\n".join(p.text for p in doc_internal.paragraphs)
+    assert "Economic Analysis Summary" in internal_text

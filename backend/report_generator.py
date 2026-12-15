@@ -139,19 +139,51 @@ def _no_border():
     s = {"sz": "0", "val": "none", "color": "auto"}
     return {"top": s, "left": s, "bottom": s, "right": s}
 
-def _cell_text(cell, text, bold=False, italic=False, size=9, color=BLACK,
+def _set_row_cant_split(row):
+    """Prevent a docx table row from splitting across a page boundary."""
+    trPr = row._tr.get_or_add_trPr()
+    if trPr.find(qn('w:cantSplit')) is None:
+        trPr.append(OxmlElement('w:cantSplit'))
+
+
+def _set_row_header(row):
+    """Mark a docx table row to repeat as header if the table spans pages."""
+    trPr = row._tr.get_or_add_trPr()
+    if trPr.find(qn('w:tblHeader')) is None:
+        trPr.append(OxmlElement('w:tblHeader'))
+
+
+def _set_cell_margins(cell, top=28, bottom=28, left=65, right=65):
+    """Set compact cell margins (in dxa / twips) for clean single-line tables."""
+    tcPr = cell._element.get_or_add_tcPr()
+    tcMar = tcPr.find(qn('w:tcMar'))
+    if tcMar is None:
+        tcMar = OxmlElement('w:tcMar')
+        tcPr.append(tcMar)
+    for edge, val in (('top', top), ('bottom', bottom), ('left', left), ('right', right)):
+        el = tcMar.find(qn(f'w:{edge}'))
+        if el is None:
+            el = OxmlElement(f'w:{edge}')
+            tcMar.append(el)
+        el.set(qn('w:w'), str(val))
+        el.set(qn('w:type'), 'dxa')
+
+
+def _cell_text(cell, text, bold=False, italic=False, size=8.5, color=BLACK,
                align=WD_ALIGN_PARAGRAPH.LEFT):
     """Format and insert styled text into a docx table cell."""
     p = cell.paragraphs[0]
     p.alignment = align
     p.paragraph_format.space_before = Pt(0)
     p.paragraph_format.space_after  = Pt(0)
+    p.paragraph_format.line_spacing = 1.05
     r = p.add_run(str(text))
     r.bold = bold; r.italic = italic
     r.font.color.rgb = color
     r.font.name = 'Calibri'; r.font.size = Pt(size)
+    _set_cell_margins(cell)
 
-def _run(para, text, bold=False, size=9.5, color=BLACK, italic=False):
+def _run(para, text, bold=False, size=9.0, color=BLACK, italic=False):
     """Append a formatted run to a paragraph and return it."""
     r = para.add_run(str(text))
     r.bold = bold; r.italic = italic
@@ -164,18 +196,24 @@ def _col_w(table, ci, cm_val):
     for row in table.rows:
         row.cells[ci].width = Cm(cm_val)
 
-def _spacer(doc, pt=4):
-    """Insert an empty paragraph with bottom spacing."""
+def _spacer(doc, pt=2, keep_with_next=False):
+    """Insert an empty paragraph with compact bottom spacing."""
     p = doc.add_paragraph()
     p.paragraph_format.space_before = Pt(0)
     p.paragraph_format.space_after  = Pt(pt)
+    p.paragraph_format.line_spacing = 1.0
+    if keep_with_next:
+        p.paragraph_format.keep_with_next = True
+    return p
 
-def _heading(doc, text, size=11):
-    """Insert a styled heading paragraph."""
+def _heading(doc, text, size=10.5, keep_with_next=True):
+    """Insert a styled heading paragraph that stays attached to following content."""
     p = doc.add_paragraph()
-    p.paragraph_format.space_before = Pt(6)
-    p.paragraph_format.space_after  = Pt(3)
+    p.paragraph_format.space_before = Pt(4)
+    p.paragraph_format.space_after  = Pt(2)
+    p.paragraph_format.keep_with_next = keep_with_next
     _run(p, text, bold=True, size=size, color=BRAND_COLOR)
+    return p
 
 def _hr(doc):
     """Thin horizontal rule paragraph."""
@@ -237,49 +275,99 @@ def _pass_feed_ions(sr):
 # Generic table builders
 # ─────────────────────────────────────────────────────────────────────────────
 
-def _prop_table(doc, rows, widths=(7.5, 6.5)):
+def _prop_table(doc, rows, widths=(9.5, 9.3)):
     """2-column property table (Label | Value), thin borders, shaded labels."""
     tbl = doc.add_table(rows=len(rows), cols=2)
     tbl.alignment = WD_TABLE_ALIGNMENT.LEFT
     for ri, (lbl, val) in enumerate(rows):
-        # First column: Label
+        _set_row_cant_split(tbl.rows[ri])
         c0 = tbl.rows[ri].cells[0]
-        _cell_text(c0, lbl, size=9)
-        _set_cell_border(c0, **_thin("D1D5DB")) # subtle border
-        _set_cell_bg(c0, "F8FAFC") # very light slate for label
+        _cell_text(c0, lbl, size=8.5)
+        _set_cell_border(c0, **_thin("D1D5DB"))
+        _set_cell_bg(c0, "F8FAFC")
 
-        # Second column: Value
         c1 = tbl.rows[ri].cells[1]
-        _cell_text(c1, val, size=9, align=WD_ALIGN_PARAGRAPH.CENTER)
+        _cell_text(c1, val, size=8.5, align=WD_ALIGN_PARAGRAPH.CENTER)
         _set_cell_border(c1, **_thin("D1D5DB"))
     _col_w(tbl, 0, widths[0]); _col_w(tbl, 1, widths[1])
     return tbl
 
 
-def _data_table(doc, headers, rows, col_widths=None):
+def _pair_grid_table(doc, rows, col_widths=(4.5, 4.9, 4.5, 4.9), size=8.5):
+    """4-column compact key-value grid (Label | Value | Label | Value) preserving left/right pairs."""
+    if not rows:
+        return None
+    half = (len(rows) + 1) // 2
+    left_rows = rows[:half]
+    right_rows = rows[half:]
+    tbl = doc.add_table(rows=half, cols=4)
+    tbl.alignment = WD_TABLE_ALIGNMENT.LEFT
+    for ri in range(half):
+        _set_row_cant_split(tbl.rows[ri])
+        l_lbl, l_val = left_rows[ri]
+        r_lbl, r_val = right_rows[ri] if ri < len(right_rows) else ('', '')
+        for ci_lbl, ci_val, lbl, val in (
+            (0, 1, l_lbl, l_val),
+            (2, 3, r_lbl, r_val),
+        ):
+            c_l = tbl.rows[ri].cells[ci_lbl]
+            _cell_text(c_l, lbl, size=size)
+            _set_cell_border(c_l, **_thin("D1D5DB"))
+            if lbl:
+                _set_cell_bg(c_l, "F8FAFC")
+            c_v = tbl.rows[ri].cells[ci_val]
+            _cell_text(c_v, val, size=size, align=WD_ALIGN_PARAGRAPH.CENTER)
+            _set_cell_border(c_v, **_thin("D1D5DB"))
+    for ci, w in enumerate(col_widths):
+        _col_w(tbl, ci, w)
+    return tbl
+
+
+def _report_antiscalant_name(product_name: str) -> str:
+    """Map internal Genesys antiscalant identifiers to client-facing Permaclean branding."""
+    if not product_name:
+        return '—'
+    name = str(product_name).strip()
+    if not name or name == '—':
+        return '—'
+    if name.lower().startswith('genesys'):
+        return 'Permaclean'
+    return name
+
+
+def _data_table(doc, headers, rows, col_widths=None, font_size=8.0, keep_together=None):
     """
     Standard data table: bold centred header row(s) with shading, then alternating data rows.
     """
+    if keep_together is None:
+        keep_together = len(rows) <= 8
     n_cols = max(len(r) for r in headers + rows) if (headers + rows) else 1
     total  = len(headers) + len(rows)
     tbl    = doc.add_table(rows=total, cols=n_cols)
     tbl.alignment = WD_TABLE_ALIGNMENT.LEFT
 
     for ri, hrow in enumerate(headers):
+        _set_row_cant_split(tbl.rows[ri])
+        _set_row_header(tbl.rows[ri])
         for ci, val in enumerate(hrow[:n_cols]):
             c = tbl.rows[ri].cells[ci]
-            _cell_text(c, val or '', bold=True, size=8.5, align=WD_ALIGN_PARAGRAPH.CENTER, color=RGBColor(30,41,59))
-            _set_cell_border(c, **_thin("94A3B8")) # darker border for header
-            _set_cell_bg(c, "F1F5F9") # slate-100 header background
+            _cell_text(c, val or '', bold=True, size=font_size, align=WD_ALIGN_PARAGRAPH.CENTER, color=RGBColor(30,41,59))
+            if len(rows) > 0:
+                c.paragraphs[0].paragraph_format.keep_with_next = True
+            _set_cell_border(c, **_thin("94A3B8"))
+            _set_cell_bg(c, "F1F5F9")
 
     for ri, drow in enumerate(rows):
         r_obj = tbl.rows[len(headers) + ri]
-        bg_color = "F8FAFC" if ri % 2 == 1 else "FFFFFF" # alternating rows
+        _set_row_cant_split(r_obj)
+        bg_color = "F8FAFC" if ri % 2 == 1 else "FFFFFF"
         for ci, val in enumerate(drow[:n_cols]):
             c = r_obj.cells[ci]
             al = WD_ALIGN_PARAGRAPH.LEFT if ci == 0 else WD_ALIGN_PARAGRAPH.CENTER
-            _cell_text(c, val if val is not None else '', size=8.5, align=al)
-            _set_cell_border(c, **_thin("CBD5E1")) # lighter border for data
+            _cell_text(c, val if val is not None else '', size=font_size, align=al)
+            if keep_together and ri < len(rows) - 1:
+                c.paragraphs[0].paragraph_format.keep_with_next = True
+            _set_cell_border(c, **_thin("CBD5E1"))
             _set_cell_bg(c, bg_color)
 
     if col_widths:
@@ -578,7 +666,7 @@ def _add_header_block(doc, proj_name):
         header.is_linked_to_previous = False
         if header.tables:                      # already added (function called twice)
             continue
-        section.header_distance = Cm(0.8)
+        section.header_distance = Cm(0.5)
         first_p = header.paragraphs[0] if header.paragraphs else None
         width = section.page_width - section.left_margin - section.right_margin
         tbl = header.add_table(rows=1, cols=2, width=width)
@@ -616,6 +704,7 @@ def _add_header_block(doc, proj_name):
 def _add_footer(doc, proj_name, date_str):
     """Add a styled footer with project metadata and page numbers to all sections."""
     for section in doc.sections:
+        section.footer_distance = Cm(0.5)
         footer = section.footer
         footer.is_linked_to_previous = False
         ft = footer.paragraphs[0]
@@ -766,7 +855,9 @@ class ReportGenerator:
         for si, nv in enumerate(vps):
             cx = stage_x[si]
             n_el = epv_l[si]
-            sH = stH(nv)
+            # Collapse stages with >4 vessels into top-2 / ellipsis / last-1 slots so tall arrays stay compact
+            display_slots = [nv, None, 2, 1] if nv > 4 else list(range(nv, 0, -1))
+            sH = stH(len(display_slots))
             topY = p1CY - sH / 2
 
             # Stage Header Label
@@ -779,18 +870,17 @@ class ReportGenerator:
             draw_rect(cx + N_VW/2 - 0.7, topY + sH + 0.02, 1.4, 0.35, '#f8fafc', '#cbd5e1', rx=0.03, zorder=3)
             txt(cx + N_VW/2, topY + sH + 0.17, f"Rec: {rec_pct:.1f}%", color='#475569', size=6.5, zorder=4)
 
-            # Draw vertical manifolds
-            # Feed manifold (left)
-            draw_line(cx - 0.1, topY, cx - 0.1, topY + sH - N_VH/2, '#3b82f6', lw=3.5, zorder=2)
-            # Concentrate manifold (right)
-            draw_line(cx + N_VW + 0.1, topY, cx + N_VW + 0.1, topY + sH - N_VH/2, '#ef4444', lw=3.5, zorder=2)
+            # Draw vertical manifolds (from center of bottom vessel to center of top vessel)
+            draw_line(cx - 0.1, topY + N_VH/2, cx - 0.1, topY + sH - N_VH/2, '#3b82f6', lw=3.5, zorder=2)
+            draw_line(cx + N_VW + 0.1, topY + N_VH/2, cx + N_VW + 0.1, topY + sH - N_VH/2, '#ef4444', lw=3.5, zorder=2)
 
-            # Draw vessels
-            for vi in range(nv):
-                vy = topY + vi * (N_VH + N_VGY)
-                # draw vessel box (zorder=2)
+            # Draw vessels (summarized if > 4)
+            for slot_idx, v_num in enumerate(display_slots):
+                vy = topY + slot_idx * (N_VH + N_VGY)
+                if v_num is None:
+                    txt(cx + N_VW/2, vy + N_VH/2, '⋮', color='#475569', size=11, weight='bold', zorder=3)
+                    continue
                 draw_rect(cx, vy, N_VW, N_VH, '#f0f7ff', '#3b82f6', rx=0.05, zorder=2)
-                # vessel stubs
                 draw_line(cx - 0.1, vy + N_VH/2, cx, vy + N_VH/2, '#3b82f6', lw=1.2, zorder=2)
                 draw_line(cx + N_VW, vy + N_VH/2, cx + N_VW + 0.1, vy + N_VH/2, '#ef4444', lw=1.2, zorder=2)
 
@@ -799,10 +889,7 @@ class ReportGenerator:
                 for ei in range(n_el - 1):
                     draw_line(cx + 0.075 + ew*(ei+1), vy + 0.05, cx + 0.075 + ew*(ei+1), vy + N_VH - 0.05, '#bfdbfe', lw=0.8, style='--', zorder=3)
 
-                # vessel text
-                txt(cx + N_VW/2, vy + N_VH/2, f"{si+1}-{vi+1}", color='#1e293b', size=6.5, zorder=3)
-
-                # permeate line down (low zorder=1 to pass UNDER lower vessels)
+                txt(cx + N_VW/2, vy + N_VH/2, f"{si+1}-{v_num}", color='#1e293b', size=6.5, zorder=3)
                 draw_line(cx + N_VW/2, vy, cx + N_VW/2, permY, '#10b981', lw=1.0, style='--', zorder=1)
 
             # Connect input line to feed manifold
@@ -868,10 +955,11 @@ class ReportGenerator:
         """Create and configure a base python-docx Document with custom margins and typography."""
         doc = Document()
         for s in doc.sections:
-            s.top_margin = Cm(1.5); s.bottom_margin = Cm(1.8)
-            s.left_margin = Cm(1.8); s.right_margin = Cm(1.8)
+            s.top_margin = Cm(1.1); s.bottom_margin = Cm(1.1)
+            s.left_margin = Cm(1.2); s.right_margin = Cm(1.2)
+            s.header_distance = Cm(0.5); s.footer_distance = Cm(0.5)
         doc.styles['Normal'].font.name = 'Calibri'
-        doc.styles['Normal'].font.size = Pt(9.5)
+        doc.styles['Normal'].font.size = Pt(9.0)
         return doc
 
     # ── Page 1: Cover + System Overview ─────────────────────────────────────
@@ -937,7 +1025,7 @@ class ReportGenerator:
 
         # ── Project Information Table (FIX 14 Dec 2026: Project Info tab fields) ──
         if pd:
-            _heading(doc, 'Project Information', size=11)
+            _heading(doc, 'Project Information', size=10.5)
             user_name = f"{pd.get('firstName', '')} {pd.get('lastName', '')}".strip()
             join = lambda a, b: ' – '.join(x for x in (a, b) if x)
             pd_rows = [
@@ -954,10 +1042,10 @@ class ReportGenerator:
                 ('Run Date',     _fmt_date(_pd_get(pd, 'run_date', 'runDate'))),
                 ('PACE Version', _pd_get(pd, 'pace_version', 'paceVersion')),
             ]
-            _prop_table(doc, [(l, v) for l, v in pd_rows if v])
-            _spacer(doc)
+            _pair_grid_table(doc, [(l, v) for l, v in pd_rows if v], col_widths=(3.6, 5.8, 3.6, 5.8))
+            _spacer(doc, 2)
 
-        _heading(doc, 'RO System Flow Diagram', size=11)
+        _heading(doc, 'RO System Flow Diagram', size=10.5)
 
         pfd_buf = None
         if sr.get('pfd_png'):
@@ -977,7 +1065,7 @@ class ReportGenerator:
             ro_main = sr.get('pass1_results') or sr.get('ro_results')
             pfd_buf = self._chart_pfd_diagram(ro_main, sr)
         if pfd_buf:
-            _insert_chart(doc, pfd_buf, width_in=6.2)
+            _insert_chart(doc, pfd_buf, width_in=4.9)
         else:
             train = sr.get('technology_train', '1P-RO')
             p = doc.add_paragraph()
@@ -1022,7 +1110,7 @@ class ReportGenerator:
                   f"{conv_press(st.get('pressure_bar', 0), ud):.1f}",
                   f"{st['ph']:.2f}" if isinstance(st.get('ph'), (int, float)) else '—']
                  for st in rec_streams],
-                col_widths=[0.7, 6.0, 2.2, 2.2, 2.0, 1.3])
+                col_widths=[0.8, 7.6, 2.7, 2.7, 2.8, 2.2])
             rc = sr['recycle']
             rec = rc.get('effective_system_recovery_pct', rec)
             p = doc.add_paragraph()
@@ -1053,8 +1141,8 @@ class ReportGenerator:
             ]
             _data_table(doc,
                 [['#', 'Description', f'Flow ({flow_lbl})', 'TDS (mg/L)', f'Pressure ({press_lbl})', 'pH']],
-                rows, col_widths=[0.7, 6.0, 2.2, 2.2, 2.0, 1.3])
-            _spacer(doc)
+                rows, col_widths=[0.8, 7.6, 2.7, 2.7, 2.8, 2.2])
+            _spacer(doc, 2)
 
         # ── System overview table ──
         vps  = sm.get('vessels_per_stage', [1])
@@ -1070,11 +1158,14 @@ class ReportGenerator:
              'Net Product', f"{conv_flow(sm.get('perm_flow', 0), ud):.1f} {flow_lbl}"],
         ]
         for ri, row in enumerate(top_data):
+            _set_row_cant_split(tbl_top.rows[ri])
             for ci, val in enumerate(row):
                 c = tbl_top.rows[ri].cells[ci]
-                _cell_text(c, val, bold=(ci % 2 == 0), size=9)
+                _cell_text(c, val, bold=(ci % 2 == 0), size=8.5)
                 _set_cell_border(c, **_thin())
-        _spacer(doc, 4)
+        for ci, w in enumerate((3.4, 2.8, 3.4, 2.9, 3.1, 3.2)):
+            _col_w(tbl_top, ci, w)
+        _spacer(doc, 2)
 
         # pH rows (FIX 23 Nov 2026): raw feed, RO feed after pre-treatment, feed to pass
         ph_rows = [('Feed pH (raw water)', _phs(raw_ph))]
@@ -1111,7 +1202,7 @@ class ReportGenerator:
             ('Specific Energy Consumption',f"{sm.get('sec_kwh_m3', 0):.3f} kWh/m³"),
             ('Temperature',                f"{fw.get('temperature', 25):.1f} °C"),
         ])
-        _prop_table(doc, overview_rows + ph_rows, widths=(7.5, 6.5))
+        _pair_grid_table(doc, overview_rows + ph_rows, col_widths=(4.9, 4.5, 4.9, 4.5))
 
         self._footnote(doc)
 
@@ -1152,14 +1243,14 @@ class ReportGenerator:
             ])
         _data_table(doc,
             [['Stage', 'Element Name', '#PV', 'Els/PV',
-              f'Feed\nFlow\n({flow_lbl})', f'Feed\nPress\n({press_lbl})',
-              f'Perm\nFlow\n({flow_lbl})', f'Conc\nFlow\n({flow_lbl})',
-              f'Conc\nPress\n({press_lbl})', f'Press\nDrop\n({press_lbl})',
-              f'Avg\nFlux\n({flux_lbl})', f'Avg\nNDP\n({press_lbl})', 'Recovery\n(%)']],
+              f'Feed Flow\n({flow_lbl})', f'Feed Press\n({press_lbl})',
+              f'Perm Flow\n({flow_lbl})', f'Conc Flow\n({flow_lbl})',
+              f'Conc Press\n({press_lbl})', f'Press Drop\n({press_lbl})',
+              f'Avg Flux\n({flux_lbl})', f'Avg NDP\n({press_lbl})', 'Recovery\n(%)']],
             stage_rows,
-            col_widths=[0.8, 2.6, 0.7, 0.8, 1.3, 1.2, 1.3, 1.3, 1.2, 1.1, 1.1, 1.1, 1.3]
+            col_widths=[0.85, 3.25, 0.8, 0.9, 1.5, 1.5, 1.5, 1.5, 1.5, 1.4, 1.4, 1.4, 1.4]
         )
-        _spacer(doc, 8)
+        _spacer(doc, 3)
 
         # Element-level table
         _heading(doc, f'RO Flow Table (Element Level) – {pass_label}')
@@ -1182,10 +1273,10 @@ class ReportGenerator:
               f'Perm Flow\n({flow_lbl})', f'Flux\n({flux_lbl})', f'NDP\n({press_lbl})',
               'β', 'Perm TDS\n(mg/L)']],
             el_rows,
-            col_widths=[0.8, 0.7, 2.4, 1.1, 1.3, 1.3, 1.3, 1.3, 1.1, 1.0, 1.0, 1.3]
+            col_widths=[0.9, 0.85, 3.25, 1.35, 1.6, 1.6, 1.75, 1.6, 1.45, 1.4, 1.2, 1.75]
         )
         self._footnote(doc)
-        _spacer(doc, 4)
+        _spacer(doc, 2)
 
         # (Stage Flow Bar Chart Removed as it's obvious from the table)
 
@@ -1194,15 +1285,15 @@ class ReportGenerator:
         # We need to scale chart arrays explicitly:
         flux_scaled = [conv_flux(e.get('flux', 0), ud) for e in elements]
         ndp_scaled = [conv_press(e.get('ndp', 0), ud) for e in elements]
-        buf_flux_ndp = _chart_dual_profile_manual(elements, flux_scaled, ndp_scaled, 'Flux & NDP Along Element Train', f'Flux ({flux_lbl})', f'NDP ({press_lbl})')
-        _insert_chart(doc, buf_flux_ndp, width_in=6.0)
-        _spacer(doc, 4)
+        buf_flux_ndp = _chart_dual_profile_manual(elements, flux_scaled, ndp_scaled, 'Flux & NDP Along Element Train', f'Flux ({flux_lbl})', f'NDP ({press_lbl})', figsize=(5.8, 2.05))
+        _insert_chart(doc, buf_flux_ndp, width_in=5.8)
+        _spacer(doc, 2)
 
         press_scaled = [conv_press(e.get('feed_pressure', 0), ud) for e in elements]
-        buf_press = _chart_element_profile_manual(elements, press_scaled, 'Feed Pressure Along Element Train', f'Pressure ({press_lbl})', CHART_ORANGE)
-        buf_beta  = _chart_element_profile(elements, 'Concentration Polarization (β)', 'beta', 'β (–)', CHART_BLUE)
-        _insert_two_charts(doc, buf_press, buf_beta, width_in=3.1)
-        _spacer(doc, 4)
+        buf_press = _chart_element_profile_manual(elements, press_scaled, 'Feed Pressure Along Element Train', f'Pressure ({press_lbl})', CHART_ORANGE, figsize=(3.4, 2.05))
+        buf_beta  = _chart_element_profile(elements, 'Concentration Polarization (β)', 'beta', 'β (–)', CHART_BLUE, figsize=(3.4, 2.05))
+        _insert_two_charts(doc, buf_press, buf_beta, width_in=3.4)
+        _spacer(doc, 2)
 
         # (TDS Profile Chart Removed as it's obvious from the table)
     # ── Page 3: Ion analysis ──────────────────────────────────────────────
@@ -1214,7 +1305,7 @@ class ReportGenerator:
         pre-treatment, and blended with the recycle) - before, raw ions were shown next to
         the blend TDS, and rejection mixed the two bases.
         """
-        _heading(doc, 'RO Solute Concentrations & Rejection Analysis', size=16)
+        _heading(doc, 'RO Solute Concentrations & Rejection Analysis', size=13)
         sm        = ro.get('summary', {})
         perm_ions = sm.get('perm_ions', {})
         conc_ions = sm.get('conc_ions', {})
@@ -1246,16 +1337,16 @@ class ReportGenerator:
         _data_table(doc,
             [['Ion Species', 'Feed to Pass (mg/L)', 'Concentrate (mg/L)', 'Permeate (mg/L)', 'Rejection (%)']],
             ion_rows,
-            col_widths=[3.0, 2.8, 3.2, 3.0, 2.8]
+            col_widths=[3.4, 3.8, 3.8, 3.8, 3.8]
         )
         p = doc.add_paragraph()
-        p.paragraph_format.space_before = Pt(2)
+        p.paragraph_format.space_before = Pt(1)
+        p.paragraph_format.space_after = Pt(1)
         _run(p, 'Feed to Pass = RO feed after pre-treatment (acid dosing / degasser)'
                 + (', blended with the concentrate recycle.' if sm.get('recycle_flow') else '.'),
-             size=8, italic=True)
-        _spacer(doc, 8)
+             size=7.5, italic=True)
         self._footnote(doc)
-        _spacer(doc, 4)
+        _spacer(doc, 1)
 
         # (Ion Rejection Bar Chart and Concentration Comparison Charts removed as they are obvious from the table)
 
@@ -1314,7 +1405,7 @@ class ReportGenerator:
         if not active:
             return
 
-        _heading(doc, 'Chemical Dosing & Degasser', size=16)
+        _heading(doc, 'Chemical Dosing & Degasser', size=13)
 
         # 1. Chemical dosing — Toray "Chemicals 100 %"
         _heading(doc, 'Chemical Dosing (100 % basis)')
@@ -1339,7 +1430,7 @@ class ReportGenerator:
             _data_table(doc,
                 [['Dosing Point', 'Chemical', 'pH (in → out)', 'Dose (mg/L)',
                   f'Treated Flow ({flow_lbl})', 'Consumption (kg/day)']],
-                chem_rows, col_widths=[3.6, 2.9, 2.2, 1.8, 2.2, 2.3])
+                chem_rows, col_widths=[4.4, 3.8, 2.8, 2.3, 2.7, 2.8])
             p = doc.add_paragraph()
             p.paragraph_format.space_before = Pt(2)
             _run(p, f"Total chemical consumption: {total_kg_d:.2f} kg/day (100 % basis). ", size=8.5, bold=True)
@@ -1371,7 +1462,7 @@ class ReportGenerator:
             _data_table(doc,
                 [['Location', 'CO₂ In (mg/L)', 'CO₂ Out (mg/L)', 'CO₂ Removed (mg/L)',
                   'Removal (%)', 'pH (in → out)']],
-                rows, col_widths=[3.8, 2.1, 2.1, 2.4, 1.7, 2.9])
+                rows, col_widths=[4.8, 2.6, 2.6, 3.0, 2.2, 3.6])
             _spacer(doc, 6)
 
         # 3. Carbonate balance — stream pH / HCO3 / CO2 (Toray stream details)
@@ -1413,7 +1504,7 @@ class ReportGenerator:
                          self._f((last.get('product_ions') or {}).get('HCO3'), "{:.3f}"),
                          self._f(last.get('product_co2_mg_l'), "{:.2f}")])
         _data_table(doc, [['Stream', 'pH', 'HCO₃ (mg/L)', 'CO₂ (mg/L)']], rows,
-                    col_widths=[7.0, 2.2, 2.6, 2.6])
+                    col_widths=[8.8, 3.2, 3.4, 3.4])
 
         # 4. Notes from the dosing engine (why a dose was zero, location defaults, ...)
         notes = []
@@ -1438,8 +1529,8 @@ class ReportGenerator:
     # ── Page 5: Warnings ─────────────────────────────────────────────────────
 
     def _page_warnings(self, doc, ro_results: dict, pass2_results: dict = None):
-        """Generate design warnings table for pass 1 and optional pass 2."""
-        _heading(doc, 'RO Design Warnings', size=16)
+        """Generate design warnings, saturation indices, chemical adjustments, and antiscalant tables."""
+        _heading(doc, 'RO Design Warnings', size=13, keep_with_next=True)
 
         all_warnings = []
         for w in ro_results.get('warnings', []):
@@ -1460,15 +1551,17 @@ class ReportGenerator:
             _data_table(doc,
                 [['Design Warning', 'Limit', 'Actual Value', 'Pass', 'Element']],
                 rows,
-                col_widths=[7.5, 2.0, 2.0, 1.0, 2.0]
+                col_widths=[9.4, 2.4, 2.4, 1.2, 3.2]
             )
         else:
             p = doc.add_paragraph()
+            p.paragraph_format.space_before = Pt(1)
+            p.paragraph_format.space_after  = Pt(2)
+            p.paragraph_format.keep_with_next = True
             _run(p, 'no design warnings',
-                 italic=True, color=BRAND_COLOR)
+                 italic=True, size=9.0, color=BRAND_COLOR)
 
-        _spacer(doc, 6)
-        _heading(doc, 'System Saturation Indices (PHREEQC)')
+        _heading(doc, 'System Saturation Indices (PHREEQC)', keep_with_next=True)
 
         # Prefer the PHREEQC SI data attached during physics projection.
         # Fall back to the legacy heuristic if not available.
@@ -1477,7 +1570,6 @@ class ReportGenerator:
         feed_si = ro_results.get('feed_si', {})
 
         if conc_si:
-            _spacer(doc, 4)
 
             SI_LIMITS = {
                 'Calcite':   {'mod': 0.0,  'high': 0.5, 'crit': 1.0,  'formula': 'CaCO3',        'rec_mod': 'Acid dosing or antiscalant recommended.', 'rec_high': 'Antiscalant dosing required.', 'rec_crit': 'Critical: reduce recovery or use strong acid/antiscalant.'},
@@ -1538,7 +1630,7 @@ class ReportGenerator:
             _data_table(doc,
                 [['Mineral', 'Formula', 'Feed SI', 'Conc. SI', 'Risk', 'Recommendation']],
                 si_rows,
-                col_widths=[1.7, 2.0, 1.4, 1.4, 1.7, 5.8]
+                col_widths=[2.2, 2.6, 1.8, 1.8, 2.2, 8.2]
             )
         else:
             # Legacy fallback
@@ -1574,9 +1666,9 @@ class ReportGenerator:
                 pass
             if not sol_rows:
                 sol_rows.append(['No critical solubility limits exceeded for major scalants.', 'General anti-scalant recommended as best practice.'])
-            _data_table(doc, [['Warning', 'Recommended Solution']], sol_rows, col_widths=[7.5, 7.0])
+            _data_table(doc, [['Warning', 'Recommended Solution']], sol_rows, col_widths=[10.0, 8.8])
 
-        _spacer(doc, 6)
+        _spacer(doc, 3)
 
         _heading(doc, 'RO Chemical Adjustments (Pass 1 Feed vs Concentrate)')
         sm = ro_results.get('summary', {})
@@ -1606,30 +1698,32 @@ class ReportGenerator:
                 ['SrSO₄ (% saturation)',        _sat('SrSO4', 'feed'), _sat('SrSO4', 'concentrate')],
                 ['SiO₂ (% saturation)',         _sat('SiO2', 'feed'),  _sat('SiO2', 'concentrate')],
             ],
-            col_widths=[7.0, 3.0, 4.5]
+            col_widths=[8.8, 4.8, 5.0]
         )
 
-        # Antiscalant summary (21 Nov change set, step 3b)
+        # Antiscalant summary
         _sel = _sa.get('selected')
         if _sel:
-            _spacer(doc, 6)
-            _heading(doc, f"Antiscalant – {_sel['product']} (Genesys basis)")
+            _spacer(doc, 3)
+            _prod_label = _report_antiscalant_name(_sel.get('product'))
+            _rec_label = _report_antiscalant_name((_sa.get('recommendation') or {}).get('product', '—'))
+            _heading(doc, f"Antiscalant – {_prod_label}")
             _d = _sel['dose']
             _tp = _sel['treated_pct']['concentrate']
             _data_table(doc, [['Item', 'Value']], [
-                ['Recommended product', (_sa.get('recommendation') or {}).get('product', '—')],
+                ['Recommended product', _rec_label],
                 ['Feed dose (scale + iron)', f"{_d['total_feed_dose_mg_l']:.2f} mg/L ({_d['scale_dose_mg_l']:.2f} + {_d['iron_dose_mg_l']:.2f})"],
                 ['Level in concentrate', f"{_d['concentrate_level_mg_l']:.2f} mg/L"],
                 ['Consumption', f"{_d['kg_per_day']:.2f} kg/day"],
                 ['Highest treated % of max', f"{_d['limiting_species']} {_d['max_treated_pct']:.1f} %"],
             ] + [[f"{k} (% of max, treated)", f"{val:.1f}"] for k, val in _tp.items() if val > 0],
-            col_widths=[7.5, 7.0])
+            col_widths=[9.6, 9.0])
 
     # ── Page 6: Economics ────────────────────────────────────────────────────
 
     def _page_economics(self, doc, economics):
         """Generate CAPEX, OPEX, and lifecycle economic metrics summary tables."""
-        _heading(doc, 'Economic Analysis Summary', size=16)
+        _heading(doc, 'Economic Analysis Summary', size=13)
 
         capex   = economics.get('capex', {})
         opex    = economics.get('opex', {})
@@ -1655,9 +1749,9 @@ class ReportGenerator:
         _data_table(doc,
             [['Item', 'Cost (INR)']],
             capex_rows,
-            col_widths=[9.5, 5.0]
+            col_widths=[12.0, 6.8]
         )
-        _spacer(doc, 6)
+        _spacer(doc, 3)
 
         # OPEX table
         _heading(doc, 'Annual Operating Expenditure (OPEX)')
@@ -1683,9 +1777,9 @@ class ReportGenerator:
         _data_table(doc,
             [['Item', 'Cost (INR/year)']],
             opex_rows,
-            col_widths=[9.5, 5.0]
+            col_widths=[12.0, 6.8]
         )
-        _spacer(doc, 6)
+        _spacer(doc, 3)
 
         # Financial metrics
         _heading(doc, 'Financial Indicators & Levelised Cost')
@@ -1698,19 +1792,19 @@ class ReportGenerator:
                 ['Annual Water Production',                f"{metrics.get('annual_production_kl', 0):,.0f} KL / year"],
                 ['Levelised Cost of Water (LCOW)',         f"₹ {metrics.get('cost_per_kl_inr', 0):.2f} / KL"],
             ],
-            col_widths=[9.5, 5.0]
+            col_widths=[12.0, 6.8]
         )
-        _spacer(doc, 8)
+        _spacer(doc, 4)
 
         # Economics charts side by side
-        _heading(doc, '7 – CAPEX Breakdown & Annual OPEX')
+        _heading(doc, 'CAPEX Breakdown & Annual OPEX')
         buf_pie = _chart_capex_pie(capex)
         buf_opex_bar = _chart_opex_bar(opex)
-        _insert_two_charts(doc, buf_pie, buf_opex_bar, width_in=3.0)
+        _insert_two_charts(doc, buf_pie, buf_opex_bar, width_in=3.4)
 
     # ── Physics-Based Multi-Year Projection ────────────────────────────────────
 
-    def _chart_npf_nsp_trend(self, snapshots, figsize=(5.5, 2.8)):
+    def _chart_npf_nsp_trend(self, snapshots, figsize=(5.0, 2.15)):
         """NPF and NSP trend over years."""
         years = [s['year'] for s in snapshots]
         npfs  = [s.get('npf', 1.0) for s in snapshots]
@@ -1731,27 +1825,7 @@ class ReportGenerator:
         fig.tight_layout()
         return _chart_bytes(fig)
 
-    def _chart_fouling_mechanism_stacked(self, snapshots, figsize=(5.5, 2.8)):
-        """Stacked area chart of fouling mechanism contributions."""
-        years = [s['year'] for s in snapshots]
-        rc  = [s.get('rc_avg', 0) * 1e-10 for s in snapshots]
-        rb  = [s.get('rb_avg', 0) * 1e-10 for s in snapshots]
-        rs  = [s.get('rs_avg', 0) * 1e-10 for s in snapshots]
-        rn  = [s.get('rn_avg', 0) * 1e-10 for s in snapshots]
-        rcp = [s.get('rcomp', 0) * 1e-10 for s in snapshots]
-        fig, ax = plt.subplots(figsize=figsize)
-        ax.stackplot(years, rc, rb, rs, rn, rcp,
-                     labels=['Cake (Rc)', 'Biofilm (Rb)', 'Scale (Rs)', 'NOM (Rn)', 'Compaction'],
-                     colors=[CHART_BLUE, '#E65100', '#9C27B0', '#009688', CHART_GRAY],
-                     alpha=0.85)
-        ax.set_title('Fouling Resistance Contributions Over Time')
-        ax.set_xlabel('Year'); ax.set_ylabel('Resistance (×10¹⁰ m⁻¹)')
-        ax.set_xticks(years)
-        ax.legend(fontsize=6, loc='upper left')
-        fig.tight_layout()
-        return _chart_bytes(fig)
-
-    def _chart_pressure_sec_trend(self, snapshots, figsize=(5.5, 2.6)):
+    def _chart_pressure_sec_trend(self, snapshots, figsize=(5.0, 2.15)):
         """Feed pressure and SEC over years."""
         years = [s['year'] for s in snapshots]
         pfeed = [s.get('feed_pressure_bar', 0) for s in snapshots]
@@ -1771,9 +1845,8 @@ class ReportGenerator:
 
     def _page_physics_projection(self, doc, physics: dict, proj_name: str,
                                   selected_year: int = 0):
-        """Generate the Physics-Based Multi-Year Performance Projection page."""
-        _heading(doc, 'Year-Wise Performance', size=16)
-        _spacer(doc, 6)
+        """Generate the Physics-Based Multi-Year Performance Projection section."""
+        _heading(doc, 'Year-Wise Performance', size=13)
 
         snapshots = physics.get('annual_snapshots', [])
         if not snapshots:
@@ -1825,12 +1898,12 @@ class ReportGenerator:
                  f"{sel.get('b_irr', 1.0):.4f}",
                  f"{sel.get('b_irr', 1.0) - 1.0:+.4f}"],
             ],
-            col_widths=[5.5, 3.2, 3.2, 2.6]
+            col_widths=[7.4, 3.8, 3.8, 3.8]
         )
-        _spacer(doc, 8)
+        _spacer(doc, 3)
 
         # ── Year-by-year performance table ────────────────────────────────────
-        _heading(doc, 'Year-by-Year Performance Table', size=11)
+        _heading(doc, 'Year-by-Year Performance Table', size=10.5)
         table_rows = []
         for s in snapshots:
             cip_flag = 'YES' if s.get('cip_triggered') else ''
@@ -1852,76 +1925,16 @@ class ReportGenerator:
             [['Year', 'Qp\n(m³/h)', 'Rec.\n(%)', 'P_feed\n(bar)', 'TDS\n(mg/L)',
               'SEC\n(kWh/m³)', 'NPF', 'NSP', 'FRI', 'CIP', 'Repl.']],
             table_rows,
-            col_widths=[1.0, 1.5, 1.3, 1.5, 1.5, 1.8, 1.3, 1.3, 1.5, 1.0, 1.0]
+            col_widths=[1.1, 2.0, 1.5, 2.0, 2.0, 2.4, 1.6, 1.6, 1.8, 1.4, 1.4]
         )
-        _spacer(doc, 8)
-
-        # ── Fouling mechanism breakdown at selected year ───────────────────────
-        _heading(doc, f'Fouling Resistance Breakdown at Year {selected_year}', size=11)
-        rf_sum = sel.get('rc_avg', 0) + sel.get('rb_avg', 0) + sel.get('rs_avg', 0) + sel.get('rn_avg', 0)
-        _data_table(doc,
-            [['Fouling Mechanism', 'Resistance (m⁻¹)', 'Relative Contribution']],
-            [
-                ['Colloidal Cake (Rc)', f"{sel.get('rc_avg', 0):.3e}",
-                 f"{sel.get('rc_avg', 0) / max(rf_sum, 1e-10) * 100:.1f}%"],
-                ['Biofilm (Rb)', f"{sel.get('rb_avg', 0):.3e}",
-                 f"{sel.get('rb_avg', 0) / max(rf_sum, 1e-10) * 100:.1f}%"],
-                ['Mineral Scaling (Rs)', f"{sel.get('rs_avg', 0):.3e}",
-                 f"{sel.get('rs_avg', 0) / max(rf_sum, 1e-10) * 100:.1f}%"],
-                ['NOM Adsorption (Rn)', f"{sel.get('rn_avg', 0):.3e}",
-                 f"{sel.get('rn_avg', 0) / max(rf_sum, 1e-10) * 100:.1f}%"],
-                ['Compaction (Structural)', f"{sel.get('rcomp', 0):.3e}", 'N/A'],
-            ],
-            col_widths=[5.5, 4.5, 4.5]
-        )
-        _spacer(doc, 6)
-
-        # ── Scaling indices at wall (Year N) ──────────────────────────────────
-        _heading(doc, f'Wall-Level Saturation Indices at Year {selected_year}', size=11)
-        p = doc.add_paragraph()
-        _run(p, 'Note: Wall-SI includes concentration polarisation enhancement — always higher than bulk concentrate SI.',
-             size=7.5, italic=True, color=RGBColor(100,116,139))
-        _data_table(doc,
-            [['Mineral', 'Bulk SI (Feed)', 'Wall SI (Year 0)', f'Wall SI (Year {selected_year})', 'Risk']],
-            [
-                ['Calcite (CaCO₃)',
-                 f"{base.get('si_calcite_wall', 0):.2f}",
-                 f"{base.get('si_calcite_wall', 0):.2f}",
-                 f"{sel.get('si_calcite_wall', 0):.2f}",
-                 'HIGH' if sel.get('si_calcite_wall', 0) > 0 else 'LOW'],
-                ['Gypsum (CaSO₄)',
-                 f"{base.get('si_gypsum_wall', 0):.2f}",
-                 f"{base.get('si_gypsum_wall', 0):.2f}",
-                 f"{sel.get('si_gypsum_wall', 0):.2f}",
-                 'HIGH' if sel.get('si_gypsum_wall', 0) > 0 else 'LOW'],
-                ['Barite (BaSO₄)',
-                 f"{base.get('si_barite_wall', 0):.2f}",
-                 f"{base.get('si_barite_wall', 0):.2f}",
-                 f"{sel.get('si_barite_wall', 0):.2f}",
-                 'HIGH' if sel.get('si_barite_wall', 0) > 0 else 'LOW'],
-                ['Silica (SiO₂)',
-                 f"{base.get('si_silica_wall', 0):.2f}",
-                 f"{base.get('si_silica_wall', 0):.2f}",
-                 f"{sel.get('si_silica_wall', 0):.2f}",
-                 'HIGH' if sel.get('si_silica_wall', 0) > 0 else 'LOW'],
-            ],
-            col_widths=[3.5, 2.8, 3.0, 3.0, 2.2]
-        )
-        _spacer(doc, 8)
-
+        _spacer(doc, 3)
 
         # ── Charts ────────────────────────────────────────────────────────────
-        _heading(doc, 'Performance Trend Charts', size=11)
+        _heading(doc, 'Performance Trend Charts', size=10.5)
         buf_npf = self._chart_npf_nsp_trend(snapshots)
         buf_prs = self._chart_pressure_sec_trend(snapshots)
-        _insert_two_charts(doc, buf_npf, buf_prs, width_in=3.0)
-        _spacer(doc, 4)
-
-        buf_mech = self._chart_fouling_mechanism_stacked(snapshots)
-        if buf_mech:
-            _insert_chart(doc, buf_mech, width_in=5.5)
-
-        _spacer(doc, 8)
+        _insert_two_charts(doc, buf_npf, buf_prs, width_in=3.4)
+        _spacer(doc, 2)
 
     def _page_aging_summary(self, doc, aging: dict, proj_name: str):
         """Generate membrane aging summary table including end of life and degradation mechanisms."""
@@ -1949,10 +1962,11 @@ class ReportGenerator:
     def _footnote(self, doc):
         """Add standard TDS and conductivity calculation footnotes to document."""
         p = doc.add_paragraph()
-        p.paragraph_format.space_before = Pt(4)
-        _run(p, 'Footnotes: ', bold=True, size=8)
+        p.paragraph_format.space_before = Pt(2)
+        p.paragraph_format.space_after = Pt(2)
+        _run(p, 'Footnotes: ', bold=True, size=7.5)
         _run(p, '*TDS includes dissolved ionic salts and neutral SiO₂ (excludes B and CO₂). Conductivity is calculated from ionic salts only. ',
-             italic=True, size=8)
+             italic=True, size=7.5)
 
     # ══════════════════════════════════════════════════════════════════════════
     # Public entry point
@@ -2009,9 +2023,9 @@ class ReportGenerator:
             ro_main['feed_ions'] = pass_feed_ions        # FIX 23 Nov: conductivity on the pass-feed ions
         self._page_warnings(doc, ro_main or {}, pass2_res)
 
-        # ── Page 6: Economics ────────────────────────────────────────────────
+        # ── Economics (optional, enabled via report UI checkbox) ─────────────
         economics = sr.get('economics')
-        if economics:
+        if economics and sr.get('include_economics', False):
             self._page_economics(doc, economics)
 
         # ── Page 7: Membrane Aging ───────────────────────────────────────────

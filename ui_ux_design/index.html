@@ -1980,7 +1980,11 @@
                 <section class="card" style="margin: 16px; margin-bottom: 8px;">
                     <div class="card-header" style="display: flex; justify-content: space-between; align-items: center;">
                         <h2 class="card-title"><i class="fa-solid fa-file-lines" style="color: rgba(255,255,255,0.8);"></i> COMPREHENSIVE PROJECT SUMMARY REPORT</h2>
-                        <div style="display: flex; gap: 8px;">
+                        <div style="display: flex; gap: 10px; align-items: center;">
+                            <label title="Optional (Internal Use): Include CAPEX, OPEX and LCOW economic analysis in the generated report" style="display: flex; align-items: center; gap: 6px; color: #ffffff; font-size: 11px; font-weight: 500; cursor: pointer; background: rgba(255,255,255,0.12); padding: 4px 10px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.3); margin: 0;">
+                                <input type="checkbox" id="wave-report-include-economics" style="cursor: pointer; accent-color: #38bdf8; margin: 0;">
+                                <span>Include Economics / CAPEX</span>
+                            </label>
                             <button class="btn-secondary" id="wave-report-generate-btn" style="background: rgba(255,255,255,0.15); border-color: rgba(255,255,255,0.4); color: #ffffff; font-size: 11px;">
                                 <i class="fa-solid fa-gears"></i> Generate Preview
                             </button>
