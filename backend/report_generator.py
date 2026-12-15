@@ -17,6 +17,7 @@ Reference layout: calc_module_ref_pics/RO_report_summary.pdf
 
 import os
 import io
+import struct
 import tempfile
 from datetime import datetime
 
@@ -191,6 +192,48 @@ def _run(para, text, bold=False, size=9.0, color=BLACK, italic=False):
     r.font.name = 'Calibri'; r.font.size = Pt(size)
     return r
 
+def _apply_col_widths(table, col_widths_cm):
+    """Enforce exact column widths via fixed OOXML table layout and gridCol widths."""
+    twips = [int(round(w * 567)) for w in col_widths_cm]
+    table.autofit = False
+
+    tblPr = table._tbl.tblPr
+    for tag in ('w:tblW', 'w:tblLayout'):
+        existing = tblPr.find(qn(tag))
+        if existing is not None:
+            tblPr.remove(existing)
+
+    tblW = OxmlElement('w:tblW')
+    tblW.set(qn('w:w'), str(sum(twips)))
+    tblW.set(qn('w:type'), 'dxa')
+    tblPr.append(tblW)
+
+    tblLayout = OxmlElement('w:tblLayout')
+    tblLayout.set(qn('w:type'), 'fixed')
+    tblPr.append(tblLayout)
+
+    tblGrid = table._tbl.tblGrid
+    if tblGrid is not None:
+        gridCols = tblGrid.findall(qn('w:gridCol'))
+        for ci, w_dxa in enumerate(twips):
+            if ci < len(gridCols):
+                gridCols[ci].set(qn('w:w'), str(w_dxa))
+
+    for row in table.rows:
+        for ci, w_cm in enumerate(col_widths_cm):
+            if ci >= len(row.cells):
+                break
+            cell = row.cells[ci]
+            cell.width = Cm(w_cm)
+            tcPr = cell._tc.get_or_add_tcPr()
+            tcW = tcPr.find(qn('w:tcW'))
+            if tcW is None:
+                tcW = OxmlElement('w:tcW')
+                tcPr.append(tcW)
+            tcW.set(qn('w:w'), str(twips[ci]))
+            tcW.set(qn('w:type'), 'dxa')
+
+
 def _col_w(table, ci, cm_val):
     """Set the width of column ci across all rows of a docx table."""
     for row in table.rows:
@@ -289,7 +332,7 @@ def _prop_table(doc, rows, widths=(9.5, 9.3)):
         c1 = tbl.rows[ri].cells[1]
         _cell_text(c1, val, size=8.5, align=WD_ALIGN_PARAGRAPH.CENTER)
         _set_cell_border(c1, **_thin("D1D5DB"))
-    _col_w(tbl, 0, widths[0]); _col_w(tbl, 1, widths[1])
+    _apply_col_widths(tbl, list(widths))
     return tbl
 
 
@@ -318,8 +361,7 @@ def _pair_grid_table(doc, rows, col_widths=(4.5, 4.9, 4.5, 4.9), size=8.5):
             c_v = tbl.rows[ri].cells[ci_val]
             _cell_text(c_v, val, size=size, align=WD_ALIGN_PARAGRAPH.CENTER)
             _set_cell_border(c_v, **_thin("D1D5DB"))
-    for ci, w in enumerate(col_widths):
-        _col_w(tbl, ci, w)
+    _apply_col_widths(tbl, list(col_widths))
     return tbl
 
 
@@ -340,7 +382,7 @@ def _data_table(doc, headers, rows, col_widths=None, font_size=8.0, keep_togethe
     Standard data table: bold centred header row(s) with shading, then alternating data rows.
     """
     if keep_together is None:
-        keep_together = len(rows) <= 8
+        keep_together = len(rows) <= 12
     n_cols = max(len(r) for r in headers + rows) if (headers + rows) else 1
     total  = len(headers) + len(rows)
     tbl    = doc.add_table(rows=total, cols=n_cols)
@@ -371,8 +413,7 @@ def _data_table(doc, headers, rows, col_widths=None, font_size=8.0, keep_togethe
             _set_cell_bg(c, bg_color)
 
     if col_widths:
-        for ci, w in enumerate(col_widths[:n_cols]):
-            _col_w(tbl, ci, w)
+        _apply_col_widths(tbl, list(col_widths[:n_cols]))
     return tbl
 
 
@@ -629,10 +670,29 @@ def _chart_opex_bar(opex, figsize=(4.0, 2.6)):
     return _chart_bytes(fig)
 
 
-def _insert_chart(doc, buf, width_in=6.0):
-    """Insert a chart image into the document."""
+def _png_size(buf):
+    """Return (width_px, height_px) from a PNG BytesIO buffer, or (None, None)."""
+    try:
+        pos = buf.tell()
+        buf.seek(0)
+        head = buf.read(24)
+        buf.seek(pos)
+        if len(head) >= 24 and head[:8] == b'\x89PNG\r\n\x1a\n':
+            return struct.unpack('>II', head[16:24])
+    except Exception:
+        pass
+    return None, None
+
+
+def _insert_chart(doc, buf, width_in=6.0, max_height_in=None):
+    """Insert a chart image into the document, optionally capping rendered height."""
     if buf is None:
         return
+    if max_height_in:
+        w_px, h_px = _png_size(buf)
+        if w_px and h_px and (width_in * h_px / w_px) > max_height_in:
+            doc.add_picture(buf, height=Inches(max_height_in))
+            return
     doc.add_picture(buf, width=Inches(width_in))
 
 
@@ -670,7 +730,6 @@ def _add_header_block(doc, proj_name):
         first_p = header.paragraphs[0] if header.paragraphs else None
         width = section.page_width - section.left_margin - section.right_margin
         tbl = header.add_table(rows=1, cols=2, width=width)
-        tbl.autofit = True
         left = tbl.rows[0].cells[0]
         left.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
         if os.path.exists(logo_path):
@@ -682,10 +741,10 @@ def _add_header_block(doc, proj_name):
         right = tbl.rows[0].cells[1]
         right.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
         p = right.paragraphs[0]; p.alignment = WD_ALIGN_PARAGRAPH.RIGHT
-        _run(p, 'PACE: PERMIONICS ANALYTICAL CALCULATION ENGINE\n', bold=True, size=9, color=BRAND_COLOR)
-        _run(p, 'Customized Membrane Solutions', size=8, color=BLACK)
+        _run(p, 'PACE: PERMIONICS ANALYTICAL CALCULATION ENGINE', bold=True, size=9, color=BRAND_COLOR)
         for c in [left, right]:
             _set_cell_border(c, **_no_border())
+        _apply_col_widths(tbl, [5.5, 13.5])
         # thin rule under the logo (a header must end with a paragraph anyway)
         rule = header.add_paragraph()
         rule.paragraph_format.space_before = Pt(0)
@@ -1065,7 +1124,7 @@ class ReportGenerator:
             ro_main = sr.get('pass1_results') or sr.get('ro_results')
             pfd_buf = self._chart_pfd_diagram(ro_main, sr)
         if pfd_buf:
-            _insert_chart(doc, pfd_buf, width_in=4.9)
+            _insert_chart(doc, pfd_buf, width_in=4.9, max_height_in=2.15)
         else:
             train = sr.get('technology_train', '1P-RO')
             p = doc.add_paragraph()
@@ -1163,8 +1222,7 @@ class ReportGenerator:
                 c = tbl_top.rows[ri].cells[ci]
                 _cell_text(c, val, bold=(ci % 2 == 0), size=8.5)
                 _set_cell_border(c, **_thin())
-        for ci, w in enumerate((3.4, 2.8, 3.4, 2.9, 3.1, 3.2)):
-            _col_w(tbl_top, ci, w)
+        _apply_col_widths(tbl_top, [3.2, 2.5, 3.6, 3.1, 2.9, 3.5])
         _spacer(doc, 2)
 
         # pH rows (FIX 23 Nov 2026): raw feed, RO feed after pre-treatment, feed to pass
@@ -1248,7 +1306,7 @@ class ReportGenerator:
               f'Conc Press\n({press_lbl})', f'Press Drop\n({press_lbl})',
               f'Avg Flux\n({flux_lbl})', f'Avg NDP\n({press_lbl})', 'Recovery\n(%)']],
             stage_rows,
-            col_widths=[0.85, 3.25, 0.8, 0.9, 1.5, 1.5, 1.5, 1.5, 1.5, 1.4, 1.4, 1.4, 1.4]
+            col_widths=[1.0, 2.95, 0.8, 1.05, 1.5, 1.5, 1.5, 1.5, 1.45, 1.35, 1.35, 1.35, 1.5]
         )
         _spacer(doc, 3)
 
@@ -1273,7 +1331,7 @@ class ReportGenerator:
               f'Perm Flow\n({flow_lbl})', f'Flux\n({flux_lbl})', f'NDP\n({press_lbl})',
               'β', 'Perm TDS\n(mg/L)']],
             el_rows,
-            col_widths=[0.9, 0.85, 3.25, 1.35, 1.6, 1.6, 1.75, 1.6, 1.45, 1.4, 1.2, 1.75]
+            col_widths=[1.0, 0.9, 3.05, 1.5, 1.6, 1.6, 1.7, 1.6, 1.4, 1.4, 1.15, 1.7]
         )
         self._footnote(doc)
         _spacer(doc, 2)
@@ -1285,13 +1343,13 @@ class ReportGenerator:
         # We need to scale chart arrays explicitly:
         flux_scaled = [conv_flux(e.get('flux', 0), ud) for e in elements]
         ndp_scaled = [conv_press(e.get('ndp', 0), ud) for e in elements]
-        buf_flux_ndp = _chart_dual_profile_manual(elements, flux_scaled, ndp_scaled, 'Flux & NDP Along Element Train', f'Flux ({flux_lbl})', f'NDP ({press_lbl})', figsize=(5.8, 2.05))
+        buf_flux_ndp = _chart_dual_profile_manual(elements, flux_scaled, ndp_scaled, 'Flux & NDP Along Element Train', f'Flux ({flux_lbl})', f'NDP ({press_lbl})', figsize=(5.8, 1.85))
         _insert_chart(doc, buf_flux_ndp, width_in=5.8)
         _spacer(doc, 2)
 
         press_scaled = [conv_press(e.get('feed_pressure', 0), ud) for e in elements]
-        buf_press = _chart_element_profile_manual(elements, press_scaled, 'Feed Pressure Along Element Train', f'Pressure ({press_lbl})', CHART_ORANGE, figsize=(3.4, 2.05))
-        buf_beta  = _chart_element_profile(elements, 'Concentration Polarization (β)', 'beta', 'β (–)', CHART_BLUE, figsize=(3.4, 2.05))
+        buf_press = _chart_element_profile_manual(elements, press_scaled, 'Feed Pressure Along Element Train', f'Pressure ({press_lbl})', CHART_ORANGE, figsize=(3.4, 1.85))
+        buf_beta  = _chart_element_profile(elements, 'Concentration Polarization (β)', 'beta', 'β (–)', CHART_BLUE, figsize=(3.4, 1.85))
         _insert_two_charts(doc, buf_press, buf_beta, width_in=3.4)
         _spacer(doc, 2)
 

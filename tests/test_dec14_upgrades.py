@@ -64,6 +64,8 @@ def test_report_project_info_and_logo_in_every_page_header(tmp_path):
     assert len(hdr.tables) == 1
     hdr_text = " ".join(c.text for row in hdr.tables[0].rows for c in row.cells)
     assert "PACE: PERMIONICS ANALYTICAL CALCULATION ENGINE" in hdr_text
+    assert "Customized Membrane Solutions" not in hdr_text
+    assert 'w:type="fixed"' in doc.tables[0]._tbl.xml
 
     # Project Information table values & footer run date
     all_tables_text = "\n".join(
