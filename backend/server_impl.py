@@ -298,10 +298,22 @@ def _input_dict(data) -> dict:
     return data.model_dump() if hasattr(data, "model_dump") else data.dict()
 
 
+_UI_DIR = os.path.join(os.path.dirname(_backend_dir), "ui_ux_design")
+
+
 @app.get("/")
 def read_root():
     """Redirect root path to the index HTML dashboard."""
     return RedirectResponse(url="/index.html")
+
+
+@app.get("/launch")
+def launch_page():
+    """Serve the dedicated PACE engineering launch page."""
+    launch_file = os.path.join(_UI_DIR, "launch.html")
+    if not os.path.exists(launch_file):
+        raise HTTPException(status_code=404, detail="Launch page not found")
+    return FileResponse(launch_file)
 
 @app.post("/api/verify-auth")
 def verify_auth():

@@ -180,3 +180,20 @@ def test_auth_401_omits_www_authenticate_header():
     good_tok = base64.b64encode(f"{good_user}:{good_pass}".encode()).decode()
     resp_ok = client.post("/api/verify-auth", headers={"Authorization": f"Basic {good_tok}"})
     assert resp_ok.status_code == 200
+
+
+def test_launch_page_route_and_root_redirect():
+    from fastapi.testclient import TestClient
+    from server import app
+
+    client = TestClient(app)
+    resp_root = client.get("/", follow_redirects=False)
+    assert resp_root.status_code == 307
+    assert resp_root.headers.get("location") == "/index.html"
+
+    resp_launch = client.get("/launch")
+    assert resp_launch.status_code == 200
+    assert "text/html" in resp_launch.headers.get("content-type", "")
+    assert 'id="pace-launch-btn"' in resp_launch.text
+    assert "/index.html?from=launch" in resp_launch.text
+    assert (BACKEND / "server.py").read_bytes() == (BACKEND / "server_impl.py").read_bytes()

@@ -3,6 +3,14 @@ window.isProjectDirty = false;
 
 // Login state management
 window.addEventListener('DOMContentLoaded', () => {
+    const urlParams = new URLSearchParams(window.location.search);
+    if (urlParams.get('from') === 'launch') {
+        sessionStorage.removeItem('pace_auth');
+        if (window.history && window.history.replaceState) {
+            const cleanUrl = window.location.pathname + window.location.hash;
+            window.history.replaceState({}, document.title, cleanUrl);
+        }
+    }
     const authData = sessionStorage.getItem('pace_auth');
     if (!authData) {
         document.getElementById('login-overlay').style.display = 'flex';
