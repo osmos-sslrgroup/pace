@@ -437,6 +437,199 @@
             color: rgba(148, 163, 184, 0.75);
         }
 
+        /* Background grid surge on launch */
+        body.is-launching .cad-grid {
+            background-image:
+                linear-gradient(to right, rgba(56, 189, 248, 0.14) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(56, 189, 248, 0.14) 1px, transparent 1px),
+                linear-gradient(to right, rgba(56, 189, 248, 0.22) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(56, 189, 248, 0.22) 1px, transparent 1px);
+            transition: opacity 0.6s ease;
+        }
+
+        /* Hero smoothly dissolves as central Launch HUD takes over */
+        body.is-launching .hero-center {
+            opacity: 0;
+            transform: scale(0.92) translateY(10px);
+            pointer-events: none;
+            transition: opacity 0.35s ease, transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        /* Full-viewport Launch Sequence HUD (appears post-click) */
+        .launch-hud {
+            position: fixed;
+            inset: 0;
+            z-index: 40;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 1.4rem;
+            pointer-events: none;
+            opacity: 0;
+            transform: scale(0.94);
+            transition: opacity 0.4s ease 0.18s, transform 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.18s;
+        }
+
+        body.is-launching .launch-hud {
+            opacity: 1;
+            transform: scale(1);
+        }
+
+        body.portal-exit .launch-hud {
+            opacity: 0;
+            transform: scale(1.18);
+            transition: opacity 0.35s ease, transform 0.45s ease-in;
+        }
+
+        /* Blueprint Scanline Sweep */
+        .scanline-sweep {
+            position: fixed;
+            left: 0;
+            right: 0;
+            top: -12%;
+            height: 110px;
+            z-index: 35;
+            pointer-events: none;
+            opacity: 0;
+            background: linear-gradient(to bottom, transparent, rgba(56, 189, 248, 0.22), rgba(56, 189, 248, 0.55) 96%, transparent);
+        }
+
+        body.is-launching .scanline-sweep {
+            animation: cadScanSweep 1.15s cubic-bezier(0.4, 0, 0.2, 1) 0.15s 2;
+        }
+
+        @keyframes cadScanSweep {
+            0% { top: -15%; opacity: 0; }
+            15% { opacity: 0.9; }
+            85% { opacity: 0.9; }
+            100% { top: 110%; opacity: 0; }
+        }
+
+        /* Radial Telemetry Reactor Ring */
+        .hud-reactor {
+            position: relative;
+            width: 210px;
+            height: 210px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .hud-ring-svg {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            transform: rotate(-90deg);
+        }
+
+        .hud-ring-outer {
+            transform-origin: 105px 105px;
+            animation: hudSpinCW 6s linear infinite;
+        }
+
+        .hud-ring-inner {
+            transform-origin: 105px 105px;
+            animation: hudSpinCCW 4s linear infinite;
+        }
+
+        @keyframes hudSpinCW { to { transform: rotate(360deg); } }
+        @keyframes hudSpinCCW { to { transform: rotate(-360deg); } }
+
+        .hud-progress-arc {
+            stroke-dasharray: 540;
+            stroke-dashoffset: 540;
+            transition: stroke-dashoffset 2.0s cubic-bezier(0.25, 1, 0.4, 1);
+            filter: drop-shadow(0 0 8px rgba(56, 189, 248, 0.75));
+        }
+
+        body.is-launching .hud-progress-arc {
+            stroke-dashoffset: 0;
+        }
+
+        .hud-core-readout {
+            position: relative;
+            z-index: 2;
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 0.2rem;
+        }
+
+        .hud-percent {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 2.15rem;
+            font-weight: 800;
+            color: #ffffff;
+            text-shadow: 0 0 18px rgba(56, 189, 248, 0.65);
+        }
+
+        .hud-core-tag {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.66rem;
+            letter-spacing: 0.16em;
+            color: var(--cyan);
+        }
+
+        /* Subsystem Activation Checklist */
+        .hud-checklist {
+            width: min(440px, 90vw);
+            background: rgba(8, 16, 38, 0.86);
+            border: 1px solid rgba(56, 189, 248, 0.34);
+            border-radius: 14px;
+            padding: 1rem 1.25rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.55rem;
+            box-shadow: 0 20px 55px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+            backdrop-filter: blur(14px);
+        }
+
+        .hud-check-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.74rem;
+            color: #64748b;
+            opacity: 0.45;
+            transform: translateX(-6px);
+            transition: opacity 0.28s ease, transform 0.28s ease, color 0.28s ease;
+        }
+
+        .hud-check-row.is-active {
+            opacity: 1;
+            transform: translateX(0);
+            color: #e2e8f0;
+        }
+
+        .hud-check-status {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.4rem;
+            color: #64748b;
+        }
+
+        .hud-check-row.is-done .hud-check-status {
+            color: var(--emerald);
+        }
+
+        .hud-check-row.is-active:not(.is-done) .hud-check-status {
+            color: var(--cyan);
+        }
+
+        /* Floating SVG Energy Pulses along process paths on launch */
+        .stream-pulse {
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+
+        body.is-launching .stream-pulse {
+            opacity: 1;
+        }
+
         /* Iris / Wipe Portal Veil into Login */
         .portal-veil {
             position: fixed;
@@ -444,12 +637,14 @@
             z-index: 99;
             pointer-events: none;
             opacity: 0;
-            background: radial-gradient(circle at center, #1e3a8a 0%, #071026 55%, #040917 100%);
-            transition: opacity 0.42s ease-in;
+            background: radial-gradient(circle at center, rgba(56, 189, 248, 0.28) 0%, #0b1636 38%, #070d1f 100%);
+            transform: scale(0.88);
+            transition: opacity 0.48s ease-in, transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
         }
 
         body.portal-exit .portal-veil {
             opacity: 1;
+            transform: scale(1);
         }
 
         @media (max-width: 640px) {
@@ -488,6 +683,17 @@
                 <!-- Concentrate Header Stream -->
                 <path class="flow-line flow-line--conc" d="M 710 205 L 840 205 L 920 340 L 1170 340" stroke-width="2"/>
                 <path class="flow-line flow-line--conc" d="M 710 385 L 840 385 L 920 340" stroke-width="2"/>
+
+                <!-- High-speed Glowing Tracer Pulses Activated on Launch -->
+                <circle class="stream-pulse" r="5" fill="#7dd3fc" filter="drop-shadow(0 0 8px #38bdf8)">
+                    <animateMotion dur="0.75s" repeatCount="indefinite" path="M 30 280 L 210 280 L 290 190 L 420 190"/>
+                </circle>
+                <circle class="stream-pulse" r="5" fill="#34d399" filter="drop-shadow(0 0 8px #10b981)">
+                    <animateMotion dur="0.68s" repeatCount="indefinite" path="M 710 175 L 890 175 L 950 220 L 1170 220"/>
+                </circle>
+                <circle class="stream-pulse" r="4.5" fill="#fbbf24" filter="drop-shadow(0 0 8px #f59e0b)">
+                    <animateMotion dur="0.82s" repeatCount="indefinite" path="M 710 385 L 840 385 L 920 340 L 1170 340"/>
+                </circle>
             </svg>
         </div>
 
@@ -542,6 +748,50 @@
         </footer>
     </div>
 
+    <div class="scanline-sweep" aria-hidden="true"></div>
+
+    <!-- Fullscreen Post-Click Launch Animation HUD -->
+    <div class="launch-hud" aria-live="polite">
+        <div class="hud-reactor">
+            <svg class="hud-ring-svg" viewBox="0 0 210 210">
+                <defs>
+                    <linearGradient id="hudArcGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" stop-color="#3D53D7"/>
+                        <stop offset="55%" stop-color="#38bdf8"/>
+                        <stop offset="100%" stop-color="#10b981"/>
+                    </linearGradient>
+                </defs>
+                <circle class="hud-ring-outer" cx="105" cy="105" r="98" fill="none" stroke="rgba(56, 189, 248, 0.3)" stroke-width="1.5" stroke-dasharray="10 8"/>
+                <circle class="hud-ring-inner" cx="105" cy="105" r="76" fill="none" stroke="rgba(96, 165, 250, 0.38)" stroke-width="1.5" stroke-dasharray="4 6"/>
+                <circle cx="105" cy="105" r="86" fill="none" stroke="rgba(148, 163, 184, 0.16)" stroke-width="5"/>
+                <circle class="hud-progress-arc" cx="105" cy="105" r="86" fill="none" stroke="url(#hudArcGrad)" stroke-width="5" stroke-linecap="round"/>
+            </svg>
+            <div class="hud-core-readout">
+                <span id="hud-percent-val" class="hud-percent">0%</span>
+                <span class="hud-core-tag">PACE KERNEL</span>
+            </div>
+        </div>
+
+        <div class="hud-checklist">
+            <div class="hud-check-row" id="chk-1">
+                <span><i class="fa-solid fa-diagram-project"></i> Hydraulic Array Solver</span>
+                <span class="hud-check-status"><i class="fa-solid fa-circle-notch fa-spin"></i> INIT</span>
+            </div>
+            <div class="hud-check-row" id="chk-2">
+                <span><i class="fa-solid fa-flask"></i> PHREEQC Chemistry Kernel</span>
+                <span class="hud-check-status"><i class="fa-solid fa-circle-notch fa-spin"></i> WAIT</span>
+            </div>
+            <div class="hud-check-row" id="chk-3">
+                <span><i class="fa-solid fa-layer-group"></i> Membrane &amp; Permaclean DB</span>
+                <span class="hud-check-status"><i class="fa-solid fa-circle-notch fa-spin"></i> WAIT</span>
+            </div>
+            <div class="hud-check-row" id="chk-4">
+                <span><i class="fa-solid fa-shield-halved"></i> Authentication Portal</span>
+                <span class="hud-check-status"><i class="fa-solid fa-circle-notch fa-spin"></i> LOCKED</span>
+            </div>
+        </div>
+    </div>
+
     <div class="portal-veil" aria-hidden="true"></div>
 
     <script>
@@ -549,32 +799,69 @@
             const btn = document.getElementById('pace-launch-btn');
             const label = document.getElementById('launch-btn-label');
             const statusText = document.getElementById('launch-status-text');
+            const pctEl = document.getElementById('hud-percent-val');
             let launched = false;
 
-            const steps = [
-                '[01/03] INITIALIZING HYDRAULIC & PHREEQC SOLVER...',
-                '[02/03] LOADING MEMBRANE & ANTISCALANT DATABASE...',
-                '[03/03] OPENING ENGINEER AUTHENTICATION GATE...'
-            ];
+            const markRow = (id, state, labelText) => {
+                const row = document.getElementById(id);
+                if (!row) return;
+                const st = row.querySelector('.hud-check-status');
+                row.classList.add('is-active');
+                if (state === 'done') {
+                    row.classList.add('is-done');
+                    if (st) st.innerHTML = `<i class="fa-solid fa-circle-check"></i> ${labelText}`;
+                } else {
+                    if (st) st.innerHTML = `<i class="fa-solid fa-circle-notch fa-spin"></i> ${labelText}`;
+                }
+            };
 
             btn.addEventListener('click', function () {
                 if (launched) return;
                 launched = true;
                 btn.disabled = true;
-                label.textContent = 'Initializing...';
+                label.textContent = 'Launching...';
 
                 // Clear any previous session so Launch always prompts a fresh login
                 try { sessionStorage.removeItem('pace_auth'); } catch (_) {}
 
                 document.body.classList.add('is-launching');
-                statusText.textContent = steps[0];
+                statusText.textContent = 'IGNITING WORKSPACE PIPELINE...';
 
-                setTimeout(() => { statusText.textContent = steps[1]; }, 360);
-                setTimeout(() => { statusText.textContent = steps[2]; }, 740);
-                setTimeout(() => { document.body.classList.add('portal-exit'); }, 1040);
+                // Smooth 0 -> 100% progress counter synced with radial arc
+                const startTs = performance.now();
+                const durationMs = 1950;
+                function tickCounter(now) {
+                    const t = Math.min(1, (now - startTs) / durationMs);
+                    const eased = 1 - Math.pow(1 - t, 3);
+                    pctEl.textContent = Math.round(eased * 100) + '%';
+                    if (t < 1) requestAnimationFrame(tickCounter);
+                }
+                requestAnimationFrame(tickCounter);
+
+                setTimeout(() => markRow('chk-1', 'active', 'LOADING'), 180);
+                setTimeout(() => {
+                    markRow('chk-1', 'done', 'ONLINE');
+                    markRow('chk-2', 'active', 'CALIBRATING');
+                }, 580);
+                setTimeout(() => {
+                    markRow('chk-2', 'done', 'READY');
+                    markRow('chk-3', 'active', 'INDEXING');
+                }, 1050);
+                setTimeout(() => {
+                    markRow('chk-3', 'done', 'LOADED');
+                    markRow('chk-4', 'active', 'OPENING');
+                }, 1520);
+                setTimeout(() => {
+                    markRow('chk-4', 'done', 'READY');
+                }, 1920);
+
+                setTimeout(() => {
+                    document.body.classList.add('portal-exit');
+                }, 2080);
+
                 setTimeout(() => {
                     window.location.href = '/index.html?from=launch';
-                }, 1420);
+                }, 2550);
             });
         })();
     </script>
