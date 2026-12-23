@@ -91,6 +91,87 @@ def pk1_cond(temp_c: float) -> float:
 
 
 # ---------------------------------------------------------------------------
+# Genesys curves against ionic strength I (23 Dec 2026), runs A to G. (I, value); linear in sqrt(I)
+# ---------------------------------------------------------------------------
+I_LOW = 0.22                    # up to here the original low-TDS formulas apply
+I_CHECKED = 3.10                # highest concentrate I compared with Genesys
+LOGK_CASO4 = ((0.277, -2.911), (0.417, -2.808), (0.543, -2.740), (0.775, -2.650), (1.085, -2.571),
+              (1.356, -2.524), (1.670, -2.485), (1.973, -2.458), (2.412, -2.432), (3.101, -2.407))
+LOGK_BASO4 = ((0.277, -8.649), (0.417, -8.484), (0.548, -8.370), (0.775, -8.240), (0.835, -8.195), (1.096, -8.090),
+              (1.356, -8.027), (1.809, -7.907), (1.973, -7.878), (2.412, -7.813), (3.101, -7.740))
+LOGK_SRSO4 = ((0.277, -5.167), (0.417, -4.978), (0.548, -4.873), (0.775, -4.761), (0.835, -4.744), (1.096, -4.706),
+              (1.356, -4.714), (1.809, -4.704), (1.973, -4.639), (2.412, -4.287), (3.101, -3.662))
+LSI_SALT = ((0.554, 0.0), (0.835, 0.014), (1.096, 0.047), (1.356, 0.087), (1.670, 0.147), (1.809, 0.173),
+            (1.973, 0.218), (2.412, 0.351), (3.101, 0.618))
+PH_U = ((0.417, 0.356), (0.543, 0.418), (0.775, 0.505), (0.835, 0.527), (1.085, 0.621), (1.356, 0.707),
+        (1.670, 0.795), (1.809, 0.833), (1.973, 0.878), (2.412, 0.995), (3.101, 1.164))
+PH_V = ((0.277, 0.227), (0.554, 0.299), (1.107, 0.377))
+ACID_W = ((0.022, 0.0), (0.164, 0.310), (0.277, 0.393), (0.554, 0.608), (1.107, 1.0))
+PK1_HIGH_TDS, PK2_HIGH_TDS = 6.005, 9.402          # conditional carbonate constants at I 1.107
+ACID_LOW_PH = ((6.0, 1.057), (6.5, 1.017), (7.0, 1.0))                                    # target pH, factor
+SIO2_LOW_PH = ((5.75, 0.205), (6.25, 0.108), (6.76, 0.031), (7.0, 0.008), (7.1, 0.0),
+               (8.15, 0.0), (8.5, -0.139))                          # pH, solubility against the 1 + 10^(pH - 8.68) term
+ACID_LOW_PH_LOW_TDS = ((6.0, 1.08), (6.4, 1.0))                       # feed pH, factor on the low-TDS dose (one run)
+RAW_PH_CO3 = ((8.1, 0.0), (8.5, 0.0157))                              # raw pH, carbonate share of the acid at low TDS
+
+
+def _phosphate_phc(ca: float, po4: float, temp_c: float, I: float) -> float:
+    """Critical pH for Ca3(PO4)2 as in Genesys (three waters, 25 C). Temperature term from Kubo, not checked."""
+    c, p = math.log10(ca), max(-2.0, math.log10(po4))
+    return (12.012 - 1.157 * c + 0.154 * p - 0.565 * c * p
+            - 2.0 / 0.65 * math.log10(max(temp_c, 5.0) / 25.0))
+
+
+def _by_ph(ph: float, pts) -> float:
+    """Linear between points, held outside them."""
+    if ph <= pts[0][0]:
+        return pts[0][1]
+    for (a, ya), (b, yb) in zip(pts, pts[1:]):
+        if ph <= b:
+            return ya + (yb - ya) * (ph - a) / (b - a)
+    return pts[-1][1]
+
+
+def _curve(I: float, pts, low=None) -> float:
+    """Linear in sqrt(I). Below the first point: from low(I_start) if given, else held. Above the last: last slope."""
+    if low is not None:
+        i0, fn = low
+        if I <= i0:
+            return fn(I)
+        pts = ((i0, fn(i0)),) + pts
+    elif I <= pts[0][0]:
+        return pts[0][1]
+    s = math.sqrt(I)
+    for (a, ya), (b, yb) in zip(pts, pts[1:]):
+        if I <= b:
+            break
+    sa, sb = math.sqrt(a), math.sqrt(b)
+    return ya + (yb - ya) * (s - sa) / (sb - sa)
+
+
+def _conc_ph(ph_f: float, f: float, I_f: float, I_c: float) -> float:
+    """Concentrate pH as in Genesys."""
+    root = lambda i: 0.55 * math.sqrt(max(i, 0.0))
+    if I_c <= I_LOW:
+        return ph_f + math.log10(f) - (root(I_c) - root(I_f))
+    u = _curve(I_c, PH_U, (I_LOW, root))
+    v = _curve(I_f, PH_V, (0.022, root)) if I_f <= PH_V[-1][0] else _curve(I_f, PH_V)
+    return ph_f + math.log10(f) - max(0.0, u - v)
+
+
+def _acid_meq(meq_low: float, alk: float, raw_ph: float, target_ph: float, I: float,
+              temp_c: float = 25.0, low_ph: bool = True) -> float:
+    """Acid, meq/L: low-TDS value moved towards the high-TDS carbonate system with I."""
+    w = min(1.0, _curve(I, ACID_W))
+
+    def a(ph):                                      # alkalinity per mol of total carbonate
+        return (1.0 + 2.0 * 10 ** (ph - PK2_HIGH_TDS)) / (1.0 + 10 ** (PK1_HIGH_TDS - ph) + 10 ** (ph - PK2_HIGH_TDS))
+    high = alk * (1.0 - a(target_ph) / a(raw_ph)) * _by_ph(target_ph, ACID_LOW_PH) * (1.0 + 0.0062 * (temp_c - 25.0))
+    k = _by_ph(target_ph, ACID_LOW_PH_LOW_TDS) if low_ph else 1.0
+    return (1.0 - w) * k * (meq_low + alk * _by_ph(raw_ph, RAW_PH_CO3)) + w * high
+
+
+# ---------------------------------------------------------------------------
 # pH adjustment (acid / caustic) of the raw water
 # ---------------------------------------------------------------------------
 def adjust_ph(ions: Dict[str, float], raw_ph: float, target_ph: Optional[float],
@@ -132,6 +213,10 @@ def adjust_ph(ions: Dict[str, float], raw_ph: float, target_ph: Optional[float],
     ct = hco3 + co2
     hco3_new = ct / (1.0 + 10 ** (pk1 - target_ph))
     meq = abs(hco3 - hco3_new)
+    if chem in ("HCl", "H2SO4"):                       # high TDS, 23 Dec 2026
+        I_raw = ionic_strength(ions)
+        hco3_new = hco3 - _acid_meq(meq, hco3, raw_ph, target_ph, I_raw, temp_c, low_ph=False)
+        meq = _acid_meq(meq, hco3, raw_ph, target_ph, I_raw, temp_c)
     if chem in ("HCl", "H2SO4"):
         meq += max(0.0, (10 ** -target_ph - 10 ** -raw_ph) * 1000.0)
     else:
@@ -163,17 +248,17 @@ def indices(ions: Dict[str, float], ph: float, temp_c: float, I: float) -> Dict[
     ca, alk = ions.get("Ca", 0.0), ions.get("HCO3", 0.0) * 0.8202 + ions.get("CO3", 0.0) * 1.6667
     if ca > 0 and alk > 0:
         pHs = 12.4704 - 0.0216 * T - math.log10(ca * 2.497) - math.log10(alk)
-        res["CaCO3"] = ph - pHs
+        res["CaCO3"] = ph - pHs + _curve(I, LSI_SALT)
     else:
         res["CaCO3"] = -3.0
 
     so4 = _m(ions, "SO4")
     # CaSO4 (conditional Ksp, Genesys temperature step at 20 C)
-    ksp = 10 ** (-3.403 + 0.809 * x + 0.831 * I)
+    ksp = 10 ** _curve(I, LOGK_CASO4, (I_LOW, lambda i: -3.403 + 0.809 * _x(i) + 0.831 * i))
     m_t = 1.0 - 0.022 * (T - 20.0) if T <= 20.0 else 1.135
     res["CaSO4"] = _m(ions, "Ca") * so4 / ksp * m_t
-    res["BaSO4"] = _m(ions, "Ba") * so4 / 10 ** (-10.029 + 4.345 * x - 0.365 * I)
-    res["SrSO4"] = _m(ions, "Sr") * so4 / 10 ** (-6.870 + 5.514 * x - 0.751 * I)
+    res["BaSO4"] = _m(ions, "Ba") * so4 / 10 ** _curve(I, LOGK_BASO4, (I_LOW, lambda i: -10.029 + 4.345 * _x(i) - 0.365 * i))
+    res["SrSO4"] = _m(ions, "Sr") * so4 / 10 ** _curve(I, LOGK_SRSO4, (I_LOW, lambda i: -6.870 + 5.514 * _x(i) - 0.751 * i))
     res["CaF2"] = _m(ions, "Ca") * _m(ions, "F") ** 2 / 4.0e-11
 
     # Ca3(PO4)2 - not calibrated against Genesys (all runs had PO4 = 0)
@@ -182,19 +267,21 @@ def indices(ions: Dict[str, float], ph: float, temp_c: float, I: float) -> Dict[
         # PO4^3- fraction from pK3 12.35 / pK2 7.20; Ksp(Ca3(PO4)2) ~ 2.0e-29 (molar, approx.)
         h = 10 ** -ph
         frac = 1.0 / (1 + h / 10 ** -12.35 + h * h / (10 ** -12.35 * 10 ** -7.20))
-        res["Ca3(PO4)2"] = (_m(ions, "Ca") ** 3 * (po4 * frac) ** 2) / 2.0e-29
+        res["_sat_ca3po4_2"] = (_m(ions, "Ca") ** 3 * (po4 * frac) ** 2) / 2.0e-29
+        res["_ph"] = ph
+        res["Ca3(PO4)2"] = ph - _phosphate_phc(ca, ions["PO4"], T, I)         # Genesys index
     else:
         res["Ca3(PO4)2"] = 0.0
 
     # Fe, Mn - pH-dependent allowable, Genesys T multiplier clamped 15-40 C
     tc = min(max(T, 15.0), 40.0)
     m_fe = 1.0 + 0.0276 * (tc - 20.0)
-    fe_lim = 10 ** (0.360 - 0.1744 * ph)
+    fe_lim = 10 ** (0.360 - 0.1744 * ph) / _by_ph(ph, FE_BY_PH)
     res["Fe"] = ions.get("Fe", 0.0) / fe_lim * m_fe
-    res["Mn"] = ions.get("Mn", 0.0) / fe_lim * m_fe        # not calibrated: Fe rule applied
+    res["Mn"] = ions.get("Mn", 0.0) / (3.0 * fe_lim) * m_fe        # Genesys: Mn limit = 3 x Fe limit (one run)
 
     # SiO2 / Al - amorphous silica solubility with ionisation and T correction
-    S = 111.3 * (1.0 + 10 ** (ph - 8.68)) * (1.0 + 0.01735 * (T - 20.0))
+    S = 111.3 * (1.0 + 10 ** (ph - 8.68) + _by_ph(ph, SIO2_LOW_PH)) * (1.0 + 0.01735 * (T - 20.0))
     res["SiO2"] = ions.get("SiO2", 0.0) / S
     res["Al"] = ions.get("Al", 0.0) / (S / 100.0)
     res["_sio2_solubility_mg_l"] = S
@@ -208,6 +295,12 @@ def pct_max(idx: Dict[str, float], limits: Dict[str, float]) -> Dict[str, float]
         v = idx.get(sp, 0.0)
         if sp == "CaCO3":
             out[sp] = max(0.0, (v + 3.0) / (limits["lsi_max"] + 3.0) * 100.0)
+        elif sp == "Ca3(PO4)2":                                  # Genesys: pH / (pHc + margin)
+            if "_ph" in idx:
+                margin = 0.0 if limits["lsi_max"] <= 0 else (0.70 if limits["SiO2"] > 2.0 else 0.87)
+                out[sp] = max(0.0, idx["_ph"] / max(0.1, idx["_ph"] - v + margin) * 100.0)
+            else:
+                out[sp] = 0.0
         else:
             out[sp] = max(0.0, v / limits.get(sp, 1.0) * 100.0)
     return out
@@ -245,9 +338,9 @@ def analyse(feed: Dict[str, Any], recovery_pct: float, temp_c: float = None, raw
     feed_ions, ph_f = adj["ions"], adj["ph"]
 
     I_raw, I_f = ionic_strength(raw), ionic_strength(feed_ions)
-    I_c = I_f * CF
+    I_c = I_f * f
     conc = {k: v * f for k, v in feed_ions.items()}
-    ph_c = ph_f + math.log10(f) - 0.55 * (math.sqrt(I_c) - math.sqrt(I_f))
+    ph_c = _conc_ph(ph_f, f, I_f, I_c)
 
     idx = {"raw": indices(raw, ph_raw, T, I_raw),
            "feed": indices(feed_ions, ph_f, T, I_f),
@@ -342,14 +435,15 @@ def analyse(feed: Dict[str, Any], recovery_pct: float, temp_c: float = None, raw
         "doses": doses,
         "recommendation": recommendation,
         "selected": sel_block,
-        "notes": adj["notes"] + _notes(feed_ions),
+        "notes": adj["notes"] + _notes(feed_ions, I_c, T),
     }
     if sweep:
         result["max_recovery"] = max_recovery(feed, T, ph_raw, target_ph, chemical)
     return result
 
 
-SILICA_TRIGGER_PCT = 70.0      # LF-treated SiO2 % above which SI is suggested
+FE_BY_PH = ((6.7, 0.902), (7.05, 0.962), (7.4, 1.0))     # Fe / Mn index factor below pH 7.4 (Genesys)
+SILICA_TRIGGER_PCT = 100.0     # LF-treated SiO2 % above which SI is suggested
 HIGH_RECOVERY_PCT = 80.0       # recovery at/above which RC is suggested for normal water
 FOULING_TRIGGER_PCT = 50.0     # LF-treated Fe / Al / Mn % above which LF is suggested
 FOULING_FEED_MG_L = {"Fe": 0.3, "Mn": 0.05}   # feed levels that flag fouling (PACE pre-treatment flags)
@@ -367,7 +461,7 @@ def recommend(untreated_conc: Dict[str, float], treated: Dict[str, Any], recover
     lf = treated["Genesys LF"]["concentrate"]
     reasons = []
     lf_limiting = max(lf, key=lf.get)
-    if lf["SiO2"] >= SILICA_TRIGGER_PCT or (lf_limiting in ("SiO2", "Al") and lf[lf_limiting] >= 50.0):
+    if lf["SiO2"] > SILICA_TRIGGER_PCT:                        # Genesys keeps LF while it holds the silica
         reasons.append(f"High silica: SiO2 {lf['SiO2']:.0f} % of max with LF "
                        f"(SI holds 2.17x silica solubility vs 1.58x for LF/RC)")
         return {"product": "Genesys SI", "role": "silica", "reasons": reasons}
@@ -378,7 +472,7 @@ def recommend(untreated_conc: Dict[str, float], treated: Dict[str, Any], recover
     if foul:
         reasons.append("Fouling parameters present: " + "; ".join(foul))
         return {"product": "Genesys LF", "role": "fouling", "reasons": reasons}
-    if recovery_pct >= HIGH_RECOVERY_PCT or lf["CaCO3"] >= 80.0:
+    if recovery_pct > HIGH_RECOVERY_PCT:                       # Genesys: LF up to 80 % recovery, RC above
         reasons.append(f"Normal water at high recovery ({recovery_pct:.1f} %, CaCO3 {lf['CaCO3']:.0f} % "
                        f"of max with LF) - RC for higher recovery")
         return {"product": "Genesys RC", "role": "high_recovery", "reasons": reasons}
@@ -417,10 +511,16 @@ def _round(d, n=1):
     return {k: round(v, n) for k, v in d.items()}
 
 
-def _notes(ions):
+def _notes(ions, I_c=0.0, T=25.0):
     n = []
+    if I_c > I_CHECKED * 1.03:
+        n.append("Outside the range checked against Genesys (concentrate above about 120,000 mg/L TDS) - confirm in Genesys.")
+    elif I_c > 0.3 and not 14.5 <= T <= 40.5:
+        n.append("High TDS is checked against Genesys from 15 to 40 C only - confirm in Genesys.")
+    if I_c > 2.0 and ions.get("Sr", 0) > 0:
+        n.append("SrSO4 follows Genesys, whose value falls as this water is concentrated further - do not rely on it at this TDS.")
     if ions.get("PO4", 0) > 0:
-        n.append("Ca3(PO4)2 index is an estimate (not calibrated against Genesys).")
+        n.append("Ca3(PO4)2 follows the Genesys pH method, matched to three waters at 25 C.")
     if ions.get("Mn", 0) > 0:
-        n.append("Mn index uses the Fe solubility rule (not calibrated against Genesys).")
+        n.append("Mn index is matched to one Genesys run only.")
     return n

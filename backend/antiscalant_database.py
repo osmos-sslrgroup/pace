@@ -151,8 +151,10 @@ def scale_dose_conc(product: str, lsi_conc: float, sio2_index_conc: float) -> fl
     p = ANTISCALANTS[product]
     if p["scale_basis"] == "SiO2":
         a, b = p["si_dose_line"]
-        return max(0.0, a * sio2_index_conc + b)
-    return _lf_scale(lsi_conc) * p["strength_factor"]
+        # low silica: LSI-based dose, 0.953 x LF (one Genesys run, 23 Dec 2026)
+        return max(a * sio2_index_conc + b, 0.953 * _lf_scale(lsi_conc) if lsi_conc > 0 else 0.0)
+    # 23 Dec 2026: LF also covers silica (Genesys runs A2, A3): 27.1 * SiO2 index - 20.15, whichever is higher
+    return max(_lf_scale(lsi_conc), 27.1 * sio2_index_conc - 20.15) * p["strength_factor"]
 
 
 def _lf_scale(lsi: float) -> float:

@@ -86,6 +86,21 @@ def _dose_meq(hco3_mmol, co2_mmol, current_ph, target_ph, chemical):
     return max(0.0, hco3_target - hco3_mmol) + max(0.0, free_oh)
 
 
+# ---- acid dose at high TDS (23 Dec 2026): same calculation as the Scaling tab ----
+def _acid_high_tds(meq, ions, hco3_mmol, current_ph, target_ph, chemical):
+    """Acid (meq/L) as in scaling_engine.py. Unchanged for caustic and for low TDS (ionic strength up to 0.022)."""
+    if chemical not in _ACIDS or meq <= 0:
+        return meq
+    from scaling_engine import _acid_meq, ionic_strength, pk1_cond
+    water = {k: _num(v, 0.0) for k, v in ions.items() if k not in ("pH", "ph")}
+    I = ionic_strength(water)
+    if I <= 0.022:
+        return meq
+    k = pk1_cond(25.0)
+    low = hco3_mmol * (1.0 - (1.0 + 10 ** (k - current_ph)) / (1.0 + 10 ** (k - target_ph)))
+    return _acid_meq(low, hco3_mmol, current_ph, target_ph, I) + max(0.0, (10 ** -target_ph - 10 ** -current_ph) * 1000.0)
+
+
 def compute_chemical_dose(ions, target_ph, chemical):
     """
     Chemical dose (mg/L active chemical) to move a water from its pH (ions["pH"]) to
@@ -102,6 +117,7 @@ def compute_chemical_dose(ions, target_ph, chemical):
     co2 = ions.get("CO2")
     co2 = co2 if co2 else co2_from_ph(hco3, current_ph)
     d = _dose_meq(hco3 / MW_HCO3, co2 / MW_CO2, current_ph, target_ph, chem)
+    d = _acid_high_tds(d, ions, hco3 / MW_HCO3, current_ph, target_ph, chem)
     return round(d * EQ_WT[chem], 2)
 
 
@@ -143,11 +159,13 @@ def _dose(state, chem, target_ph, notes, label):
     ions = state["ions"]
     hco3_mmol = ions.get("HCO3", 0.0) / MW_HCO3
     co2_mmol = state["co2"] / MW_CO2
-    d_meq = _dose_meq(hco3_mmol, co2_mmol, cur, target_ph, chem)
+    d_low = _dose_meq(hco3_mmol, co2_mmol, cur, target_ph, chem)
+    d_meq = _acid_high_tds(d_low, ions, hco3_mmol, cur, target_ph, chem)
     sign = -1.0 if chem in _ACIDS else 1.0
     carb = min(d_meq, hco3_mmol) if chem in _ACIDS else min(d_meq, co2_mmol)
     ions["HCO3"] = max(0.0, (hco3_mmol + sign * carb) * MW_HCO3)
-    state["co2"] = max(0.0, (co2_mmol - sign * carb) * MW_CO2)
+    carb_co2 = min(d_low, hco3_mmol) if chem in _ACIDS else carb      # CO2 tracking unchanged
+    state["co2"] = max(0.0, (co2_mmol - sign * carb_co2) * MW_CO2)
     dose = d_meq * EQ_WT[chem]
     if chem == "NaOH":
         ions["Na"] = ions.get("Na", 0.0) + dose * (22.99 / 40.00)

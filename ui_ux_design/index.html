@@ -4208,6 +4208,137 @@
         if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
     })();
     </script>
+    <!-- ===== Genesys scaling in the Scaling & Fouling tab, v3 (front end only) - 23 Dec 2026 =====
+         Paste just before </body>, after the "pH adjustment + Genesys antiscalant selection" block. Replaces v1 and v2 of this file.
+         script.js is not changed.
+         - "GENESYS SCALING" chart at the top of the tab: % of maximum in the concentrate, as in Genesys Membrane Master.
+         - Takes the place of the old "Saturation Visualization" graph; RUN SCALING ANALYSIS moves to the chart header.
+           The old canvas stays in the page, hidden, because script.js still draws on it.
+         - Selecting an antiscalant (buttons on the chart, or the Antiscalant list below) updates the chart, cards and table.
+         - Cards: the Genesys % for the selected antiscalant is the main value; PHREEQC (no antiscalant) is the small line under it.
+         - Warns when PHREEQC silica (salinity-corrected) is near the product limit although the Genesys % looks safe.
+         Uses the result the page already has (window.lastAntiscalantResult), which holds all three products.
+         Needs apply_genesys_v8.py on the server for the Genesys values. -->
+    <style>
+        #scaling-panel-view.gx-wide { grid-template-columns:minmax(0,1fr) !important; }
+        #scaling-panel-view.gx-wide > .results-panel { display:none !important; }
+        #gx-card .card-header { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; }
+        #gx-card #run-phreeqc-btn { width:auto !important; padding:9px 16px !important; font-size:0.85rem !important; letter-spacing:0.4px !important; background:#fff !important; color:#1d3fae !important; border:0; border-radius:7px !important; cursor:pointer; }
+        #gx-card #run-phreeqc-btn:focus-visible { outline:3px solid #93c5fd; outline-offset:2px; }
+        #gx-card .gx-top { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; margin-bottom:14px; font-size:0.85rem; color:var(--text-secondary,#526077); }
+        #gx-card .gx-top b { color:var(--text-primary,#0f172a); }
+        #gx-card .gx-sw { display:flex; border:1px solid #2563eb; border-radius:7px; overflow:hidden; }
+        #gx-card .gx-sw button { border:0; background:none; color:#2563eb; font:600 0.8rem/1.2 inherit; font-family:inherit; padding:9px 14px; cursor:pointer; }
+        #gx-card .gx-sw button[aria-pressed=true] { background:#2563eb; color:#fff; }
+        #gx-card .gx-sw button:disabled { opacity:.45; cursor:default; }
+        #gx-card .gx-sw button:focus-visible { outline:3px solid #60a5fa; outline-offset:-3px; }
+        #gx-card .gx-scroll { overflow-x:auto; }
+        #gx-card .gx-plot { position:relative; height:230px; margin-left:44px; min-width:520px; border-bottom:2px solid var(--text-secondary,#526077); display:flex; }
+        #gx-card .gx-line { position:absolute; left:0; right:0; border-top:1px solid var(--card-border,#d5dbe6); }
+        #gx-card .gx-line span { position:absolute; right:calc(100% + 6px); top:-0.65em; font-size:0.75rem; color:var(--text-secondary,#526077); white-space:nowrap; }
+        #gx-card .gx-line.lim { border-top:2px solid #dc2626; } #gx-card .gx-line.lim span { color:#dc2626; font-weight:700; }
+        #gx-card .gx-col { flex:1; position:relative; }
+        #gx-card .gx-bar { position:absolute; bottom:0; left:22%; right:22%; border-radius:3px 3px 0 0; }
+        #gx-card .gx-names { display:flex; margin-left:44px; min-width:520px; }
+        #gx-card .gx-names div { flex:1; text-align:center; padding-top:6px; font-size:0.78rem; color:var(--text-secondary,#526077); }
+        #gx-card .gx-names b { display:block; font-size:0.92rem; font-variant-numeric:tabular-nums; }
+        #gx-card .gx-warn { margin-top:14px; border-left:4px solid #d97706; background:rgba(245,158,11,.14); border-radius:6px; padding:9px 12px; font-size:0.82rem; color:var(--text-primary,#0f172a); }
+        #gx-card .gx-note { margin-top:10px; font-size:0.76rem; color:var(--text-secondary,#526077); }
+        .gx-b-ok { background:#16a34a; } .gx-b-warn { background:#f59e0b; } .gx-b-bad { background:#dc2626; }
+        .gx-ok { color:#15803d; } .gx-warn-t { color:#b45309; } .gx-bad { color:#b91c1c; }
+        [data-theme=dark] .gx-ok { color:#4ade80; } [data-theme=dark] .gx-warn-t { color:#fbbf24; } [data-theme=dark] .gx-bad { color:#f87171; }
+        #gx-card.gx-busy #gx-body { opacity:.55; }
+        .gx-in { margin:4px 0 8px; font-size:0.8rem; line-height:1.3; color:var(--text-secondary,#526077); letter-spacing:0; text-transform:none; }
+        .gx-in b { display:block; font-size:1.7rem; font-variant-numeric:tabular-nums; }
+        .gx-ph { font-size:0.74rem; color:var(--text-secondary,#526077); letter-spacing:0; text-transform:none; }
+        .gx-on .si-value { font-size:0.85rem !important; color:var(--text-secondary,#526077) !important; }
+    </style>
+    <script>
+    (function () {
+        "use strict";
+        const $ = id => document.getElementById(id);
+        const SP = [["CaCO3","CaCO₃"],["CaSO4","CaSO₄"],["BaSO4","BaSO₄"],["SrSO4","SrSO₄"],["CaF2","CaF₂"],["Ca3(PO4)2","Ca₃(PO₄)₂"],["Fe","Fe"],["SiO2","SiO₂"],["Al","Al"],["Mn","Mn"]];
+        // PACE card id -> Genesys species (Genesys has one CaSO4 value; it is shown on the gypsum card)
+        const CARD = { "si-gypsum":"CaSO4", "si-calcite":"CaCO3", "si-barite":"BaSO4", "si-srso4":"SrSO4", "si-caf2":"CaF2", "si-silica":"SiO2", "si-fe":"Fe", "si-al":"Al", "si-mn":"Mn", "si-po4":"Ca3(PO4)2" };
+        const SILICA_WARN = 90;                              // % of the product limit on the PHREEQC basis
+        const k = p => p < 90 ? 0 : p <= 100 ? 1 : 2, TXT = ["gx-ok","gx-warn-t","gx-bad"], BAR = ["gx-b-ok","gx-b-warn","gx-b-bad"];
+        const f = v => isFinite(v) ? Number(v).toFixed(1) : "–";
+        const PRODS = ["Genesys LF", "Genesys RC", "Genesys SI"];
+
+        function result() {                                  // null before the first run and after an error
+            const out = $("as-out"), r = window.lastAntiscalantResult;
+            return out && !out.querySelector(".as-err") && r && r.untreated_pct ? r : null;
+        }
+        const busy = () => !$("as-out").querySelector(".as-tbl");
+        function product(r) {                                // follows the Antiscalant list; "auto" = the recommended product
+            const v = ($("as-prod-sel") || {}).value || "auto";
+            return v === "none" ? null : r.treated_pct[v] ? v : (r.recommendation && r.recommendation.product) || (r.selected && r.selected.product) || null;
+        }
+        function silicaWarning(r, prod) {
+            const m = /\(([\d.]+)\s*%\)/.exec(($("si-silica") || {}).textContent || ""), u = r.untreated_pct.concentrate.SiO2;
+            if (!m || !u) return "";
+            const t = prod ? r.treated_pct[prod].concentrate.SiO2 : u, phr = m[1] * t / u;       // t / u = 1 / product limit
+            return phr >= SILICA_WARN && t < 90 ? `<div class="gx-warn"><b>Check silica.</b> Genesys shows ${f(t)}% of the limit${prod ? " with " + prod : ""}, but with the salinity correction (PHREEQC) it is about ${Math.round(phr)}%. Confirm the product and recovery with Genesys.</div>` : "";
+        }
+        function draw() {
+            const r = result(), body = $("gx-body");
+            if (!body) return;
+            document.querySelectorAll(".gx-in,.gx-ph").forEach(e => e.remove());
+            document.querySelectorAll(".gx-on").forEach(e => e.classList.remove("gx-on"));
+            $("gx-card").classList.toggle("gx-busy", !!r && busy());
+            if (!r) { body.innerHTML = `<div class="gx-note" style="margin:0">Click RUN SCALING ANALYSIS to show the Genesys scaling.</div>`; return; }
+            const prod = product(r), u = r.untreated_pct.concentrate, v = prod ? r.treated_pct[prod].concentrate : u, w = r.water;
+            const list = SP.filter(([s]) => (s !== "Ca3(PO4)2" && s !== "Mn") || u[s]), dose = prod && r.doses && r.doses[prod];
+            const top = Math.max(...list.map(([s]) => v[s] || 0)) <= 110 ? 120 : 200, rec = r.recommendation && r.recommendation.product;
+            const grid = Array.from({ length: top / 20 + 1 }, (_, i) => i * 20).filter(y => y && (top === 120 || y % 40 === 0 || y === 100))
+                .map(y => `<div class="gx-line${y === 100 ? " lim" : ""}" style="bottom:${y / top * 100}%"><span>${y}%</span></div>`).join("");
+            const btn = (val, txt) => `<button type="button" data-p="${val}" aria-pressed="${(prod || "none") === val}">${txt}</button>`;
+            body.innerHTML = `<div class="gx-top"><div>Concentrate at <b>${r.inputs.recovery_pct}% recovery</b>, feed pH <b>${w.feed.ph}</b>, ${prod ? `with <b>${prod}</b>${dose ? ` at <b>${dose.total_feed_dose_mg_l} mg/L</b>` : ""}` : "<b>no antiscalant</b>"}${rec ? `<br>Recommended: ${rec}` : ""}</div>
+                <div class="gx-sw" role="group" aria-label="Antiscalant">${btn("none", "None")}${PRODS.filter(p => r.treated_pct[p]).map(p => btn(p, p)).join("")}</div></div>
+                <div class="gx-scroll" style="padding-top:8px"><div class="gx-plot">${grid}${list.map(([s, l]) => `<div class="gx-col" title="${l}: ${f(v[s])}%"><div class="gx-bar ${BAR[k(v[s])]}" style="height:${Math.min(100, v[s] / top * 100)}%"></div></div>`).join("")}</div>
+                <div class="gx-names">${list.map(([s, l]) => `<div>${l}<b class="${TXT[k(v[s])]}">${f(v[s])}%</b></div>`).join("")}</div></div>
+                ${silicaWarning(r, prod)}<div class="gx-note">% of the maximum allowed on the Genesys basis; 100% is the limit.</div>`;
+            const who = prod ? "with " + prod : "Genesys, no antiscalant";
+            const add = (el, html) => {
+                const card = el.closest(".si-card"); if (card) card.classList.add("gx-on");
+                el.insertAdjacentHTML("beforebegin", html);
+                if (el.textContent.trim() !== "--") el.insertAdjacentHTML("beforebegin", `<div class="gx-ph">PHREEQC, no antiscalant:</div>`);
+            };
+            Object.entries(CARD).forEach(([id, s]) => {
+                const el = $(id); if (!el || (s === "Ca3(PO4)2" && !u[s])) return;
+                add(el, `<div class="gx-in"><b class="${TXT[k(v[s])]}">${f(v[s])}%</b>${who}</div>`);
+            });
+            const an = $("si-anhydrite");
+            if (an && an.textContent.trim() !== "--") add(an, `<div class="gx-in">Genesys has one CaSO₄ value: see gypsum</div>`);
+        }
+        function init() {
+            const main = document.querySelector("#scaling-panel-view main"), out = $("as-out");
+            if (!main || !out || $("gx-card")) return;
+            const c = document.createElement("section");
+            c.className = "card"; c.id = "gx-card"; c.style.marginBottom = "0";
+            c.innerHTML = `<div class="card-header"><h2 class="card-title" style="color:white;font-weight:700;text-transform:uppercase;font-size:1.1rem;letter-spacing:0.5px;"><i class="fa-solid fa-chart-column" style="color:rgba(255,255,255,0.8);"></i> GENESYS SCALING</h2></div><div class="card-content" id="gx-body"></div>`;
+            main.insertBefore(c, main.firstChild);
+            const panel = $("scaling-panel-view"), old = $("siChart"), side = old && old.closest(".results-panel"), run = $("run-phreeqc-btn");
+            if (side && run && panel.contains(side)) {       // the new chart takes the place of the old graph
+                c.querySelector(".card-header").appendChild(run);
+                panel.classList.add("gx-wide");
+            }
+            const sel = $("as-prod-sel");
+            c.addEventListener("click", e => {
+                const b = e.target.closest("[data-p]"); if (!b || !sel) return;
+                const p = b.dataset.p;
+                sel.value = p; sel.dispatchEvent(new Event("change", { bubbles: true }));       // the existing block recalculates the table
+                draw(); const n = c.querySelector(`[data-p="${p}"]`); if (n) n.focus();
+            });
+            if (sel) sel.addEventListener("change", draw);
+            const redraw = () => Promise.resolve().then(draw);
+            new MutationObserver(redraw).observe(out, { childList: true });
+            const si = $("si-silica"); if (si) new MutationObserver(redraw).observe(si, { childList: true, characterData: true, subtree: true });
+            draw();
+        }
+        if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
+    })();
+    </script>
 </body>
 </html>
 
