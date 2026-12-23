@@ -1,0 +1,25 @@
+Model,Area m2,Flux min LMH,Flux max LMH,Pore um,Material,Technique,Max feed pressure bar,Max backwash pressure bar,Max TMP bar,Max temp C,pH operation,Permeability Lp25 LMH/bar,Permeability estimate,Hold-up L
+PERMA-UF-i0875s40,40.0,40.0,200.0,0.02,PES,NIPS,5.0,2.5,2.0,40.0,2-12,140.0,True,not stated / to confirm
+PERMA-UF-iH0860,40.0,40.0,200.0,0.02,PES,NIPS,not stated / to confirm,3.0,3.0,40.0,3-11,140.0,True,not stated / to confirm
+PERMA-UF-0697,50.0,30.0,120.0,0.02,PVDF,NIPS,6.0,2.5,2.0,40.0,2-11,140.0,True,not stated / to confirm
+PERMA-UF-i1066,50.0,40.0,200.0,0.02,PES,NIPS,5.0,2.5,2.0,40.0,3-11,140.0,True,not stated / to confirm
+PERMA-UF-2860T,51.0,35.0,120.0,0.08,PVDF,TIPS,6.0,2.5,3.0,40.0,2-11,180.0,False,35.0
+PERMA-UF-i0975,55.0,40.0,200.0,0.02,PES,NIPS,5.0,3.0,3.0,40.0,2-12,140.0,True,not stated / to confirm
+PERMA-UF-0776,56.0,30.0,135.0,0.02,PVDF,NIPS,6.0,2.5,2.0,40.0,2-11,140.0,True,not stated / to confirm
+PERMA-UF-0992,60.0,30.0,180.0,0.02,PVDF,EPOXY/PU,3.0,2.5,2.0,40.0,2-11,140.0,True,not stated / to confirm
+PERMA-UF-i1066X,60.0,40.0,200.0,0.02,PES,NIPS,5.0,2.5,2.0,40.0,3-11,140.0,True,not stated / to confirm
+PERMA-UF-i0876s,64.0,40.0,200.0,0.02,PES,NIPS,5.0,2.5,2.0,40.0,2-12,140.0,True,not stated / to confirm
+PERMA-UF-0697X,65.0,30.0,120.0,0.02,PVDF,NIPS,6.0,2.5,2.0,40.0,2-11,140.0,True,not stated / to confirm
+PERMA-UF-iP70,70.0,40.0,200.0,0.02,PES,NIPS,5.0,2.5,2.0,40.0,2-11,140.0,True,not stated / to confirm
+PERMA-UF-0886TX,72.0,35.0,120.0,0.08,PVDF,TIPS,3.0,2.5,3.0,40.0,2-11,140.0,True,not stated / to confirm
+PERMA-UF-2880T,77.0,35.0,120.0,0.08,PVDF,TIPS,6.0,2.5,3.0,40.0,2-11,140.0,False,39.0
+PERMA-UF-2880,77.0,30.0,120.0,0.02,PVDF,NIPS,6.0,2.5,2.1,40.0,2-11,140.0,False,39.0
+PERMA-UF-P77,77.0,30.0,120.0,0.02,PVDF,NIPS,6.0,2.5,2.0,40.0,2-11,140.0,False,39.0
+PERMA-UF-1079,80.0,40.0,180.0,0.02,PVDF,NIPS,5.0,2.5,2.0,40.0,2-11,140.0,True,not stated / to confirm
+PERMA-UF-2880X,80.0,30.0,120.0,0.02,PVDF,NIPS,6.0,2.5,2.0,40.0,2-11,140.0,True,not stated / to confirm
+PERMA-UF-i1077,80.0,50.0,180.0,0.02,PES,NIPS,5.0,2.5,2.0,40.0,2-12,140.0,True,not stated / to confirm
+PERMA-UF-iP80,80.0,40.0,200.0,0.02,PES,NIPS,5.0,2.5,2.0,40.0,2-11,140.0,True,not stated / to confirm
+PERMA-UF-i1183,81.0,50.0,180.0,0.02,PES,NIPS,3.0,2.0,2.0,40.0,1-13,140.0,True,not stated / to confirm
+PERMA-UF-1092,105.0,30.0,120.0,0.02,PVDF,NIPS,5.0,2.5,2.0,40.0,2-11,140.0,True,not stated / to confirm
+PERMA-UF-1092T,105.0,35.0,120.0,0.08,PVDF,TIPS,5.0,2.5,2.0,40.0,2-11,140.0,True,not stated / to confirm
+PERMA-UF-1075T,120.0,35.0,135.0,0.08,PVDF,TIPS,4.0,2.0,3.0,40.0,5-10,140.0,True,not stated / to confirm

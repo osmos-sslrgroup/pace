@@ -1049,7 +1049,7 @@ class ReportGenerator:
         uf_results = sr.get('uf_results')
         if not uf_results: return
 
-        _heading(doc, 'UF Summary Report', size=16)
+        _heading(doc, 'UF Summary Report', size=13)
 
         overview = uf_results.get('overview', {})
         op_cond = uf_results.get('operating_conditions', {})
@@ -1059,7 +1059,7 @@ class ReportGenerator:
         press_lbl = lbl_press(ud)
         flux_lbl = lbl_flux(ud)
 
-        _heading(doc, 'UF System Overview', size=11)
+        _heading(doc, 'UF System Overview', size=10.5)
         _prop_table(doc, [
             ('UF Module Model',             overview.get('module_type', '—')),
             ('Total Modules',               str(overview.get('total_modules', '—'))),
@@ -1070,10 +1070,98 @@ class ReportGenerator:
             ('Design TMP',                  f"{conv_press(overview.get('tmp_design_bar', 0), ud):.2f} {press_lbl}"),
             ('Filtration Duration',         f"{op_cond.get('filtration_duration_min', 0):.1f} min"),
             ('Backwash Duration',           f"{op_cond.get('backwash_duration_min', 0):.1f} min"),
-        ], widths=(7.5, 6.5))
+        ], widths=(9.5, 9.3))
         _spacer(doc)
+        self._uf_design_details(doc, uf_results, ud)   # UF_DESIGN_2026_12_22
 
         doc.add_page_break()
+
+    def _uf_design_details(self, doc, uf, ud):
+        """UF_DESIGN_2026_12_22: UF design details from uf_engine (water type, cycles, water balance, pressures,
+        pumps, CEB chemicals, NaOCl, CIP, warnings). Values that rest on estimated module data say so."""
+        if not uf or 'water_balance' not in uf:
+            return
+        o, oc = uf.get('overview', {}), uf.get('operating_conditions', {})
+        wb, pr, pm = uf.get('water_balance', {}), uf.get('pressures', {}), uf.get('pumps', {})
+        fl, fx, pl = lbl_flow(ud), lbl_flux(ud), lbl_press(ud)
+        F = lambda v: f"{conv_flow(v or 0, ud):.2f} {fl}"
+        P = lambda v: f"{conv_press(v or 0, ud):.2f} {pl}"
+        est = ' (indicative - module permeability not yet confirmed)' if o.get('tmp_is_estimate') else ''
+        rng = o.get('water_type_flux_range_lmh')
+
+        _heading(doc, 'UF Design Basis', size=10.5)
+        _prop_table(doc, [
+            ('UF Feed Water Type', o.get('uf_water_type') or 'not selected'),
+            ('Permionics Flux Range for this Water', f"{rng[0]:g} - {rng[1]:g} LMH" if rng else '—'),
+            ('Configuration', f"{o.get('online_trains', '—')} online trains x {o.get('modules_per_train', '—')} modules"
+                              f" (+ {o.get('standby_trains', 0)} standby, {o.get('redundant_trains', 0)} redundant)"),
+            ('Design Flux', f"{conv_flux(o.get('design_flux_lmh', 0), ud):.1f} {fx}"),
+            ('Operating Flux (during filtration)', f"{conv_flux(o.get('operating_flux_lmh', 0), ud):.1f} {fx}"),
+            ('Average Flux (incl. backwash and CEB)', f"{conv_flux(o.get('average_flux_lmh', 0), ud):.1f} {fx}"),
+            ('Temperature design / min. / max.', f"{oc.get('temperature_design_c', 0):.1f} / {oc.get('temperature_min_c', 0):.1f} / {oc.get('temperature_max_c', 0):.1f} °C"),
+        ], widths=(9.5, 9.3))
+        _spacer(doc)
+
+        _heading(doc, 'UF Operating Cycle', size=10.5)
+        _prop_table(doc, [
+            ('Filtration / Backwash Duration', f"{oc.get('filtration_duration_min', 0):g} min / {oc.get('backwash_duration_min', 0):.1f} min"),
+            ('Backwash Flux / CEB Flux', f"{oc.get('backwash_flux_lmh', 0):g} / {oc.get('ceb_flux_lmh', 0):g} LMH"),
+            ('Forward Flush / Air Scour per Module', f"{oc.get('forward_flush_m3h_per_module', 0):g} m³/h / {oc.get('air_scour_nm3h_per_module', 0):g} Nm³/h"),
+            ('Acid CEB / Alkali-Oxidant CEB Interval', f"{oc.get('acid_ceb_interval_h', 0):g} h / {oc.get('alkali_ceb_interval_h', 0):g} h"),
+            ('CIP Interval / CIP Recycle per Module', f"{oc.get('cip_interval_d', 0):g} d / {oc.get('cip_recycle_m3h_per_module', 0):g} m³/h"),
+            ('Availability', f"{oc.get('availability_pct', 0):.1f} %"),
+        ], widths=(9.5, 9.3))
+        _spacer(doc)
+
+        _heading(doc, 'UF Water Balance', size=10.5)
+        _prop_table(doc, [
+            ('Feed', F(wb.get('feed_m3h'))),
+            ('Strainer Loss', F(wb.get('strainer_loss_m3h'))),
+            ('Gross Filtrate', F(wb.get('gross_filtrate_m3h'))),
+            ('Net Filtrate (to next stage)', F(wb.get('net_filtrate_m3h'))),
+            ('Backwash / CEB / Forward Flush Water', f"{F(wb.get('backwash_m3h'))} / {F(wb.get('ceb_m3h'))} / {F(wb.get('forward_flush_m3h'))}"),
+            ('Total Waste', F(wb.get('waste_m3h'))),
+            ('UF Recovery', f"{wb.get('recovery_pct', 0):.2f} % (minimum 90 %)"),
+            ('Peak Feed Flow', F(wb.get('peak_feed_m3h'))),
+        ], widths=(9.5, 9.3))
+        _spacer(doc)
+
+        _heading(doc, 'UF Pressures and Pumps', size=10.5)
+        rows = [
+            ('Clean TMP at Min. Temperature', P(pr.get('clean_tmp_tmin_bar')) + est),
+            ('Feed Pressure at Module', P(pr.get('feed_pressure_at_module_bar')) + est),
+            ('Backwash Pressure', P(pr.get('backwash_pressure_bar')) + est),
+        ]
+        for key, name in (('feed', 'Feed Pump'), ('backwash', 'Backwash Pump'), ('ceb', 'CEB Pump'), ('cip', 'CIP Pump')):
+            if key in pm:
+                rows.append((name, f"{F(pm[key].get('flow_m3h'))} at {P(pm[key].get('pressure_bar'))}"))
+        rows.append(('Air Scour per Train', f"{(uf.get('air') or {}).get('air_scour_nm3h_per_train', 0):g} Nm³/h"))
+        cip = uf.get('cip') or {}
+        rows.append(('CIP Tank', f"{cip['tank_m3']:.2f} m³" if cip.get('tank_m3') else 'not sized (module hold-up volume not available)'))
+        _prop_table(doc, rows, widths=(7.5, 6.5))
+        _spacer(doc)
+
+        ch = (uf.get('chemicals') or {}).get('ceb') or []
+        if ch:
+            _heading(doc, 'UF CEB Chemicals', size=10.5)
+            _prop_table(doc, [(f"{c['kind']} - {c['chemical']}",
+                               f"{c['dose_mg_l']:g} mg/L every {c['interval_h']:g} h; dosing {c['dosing_rate']:g} {c['dosing_rate_unit']}; "
+                               f"{(c.get('litre_commercial_per_year') or c.get('kg_commercial_per_year')):,.0f} "
+                               f"{'L' if c.get('litre_commercial_per_year') else 'kg'}/year")
+                              for c in ch], widths=(7.5, 6.5))
+            _spacer(doc)
+        cl = uf.get('naocl') or {}
+        if cl.get('ppmh_per_year'):
+            _prop_table(doc, [('NaOCl Exposure', f"{cl['ppmh_per_year']:,.0f} ppm·h per year; "
+                                                 f"{cl['limit_ppmh']:,.0f} ppm·h limit reached in {cl.get('years_to_limit') or '—'} years")],
+                        widths=(9.5, 9.3))
+            _spacer(doc)
+
+        ws = uf.get('warnings') or []
+        if ws:
+            _heading(doc, 'UF Design Checks', size=10.5)
+            _prop_table(doc, [('Error' if w.get('status') == 'FAIL' else 'Warning', w.get('type', '')) for w in ws], widths=(3.8, 15.0))
+            _spacer(doc)
 
     def _page_system_overview(self, doc, sr):
         """Build the RO cover and system overview section including project info and flow diagram."""

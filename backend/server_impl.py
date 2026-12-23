@@ -890,6 +890,7 @@ def _run_projection_core(
     conditioning: Optional[dict] = None,
     recycle:      Optional[dict] = None,
     uf_module:    Optional[str]  = None,
+    uf_config:    Optional[dict] = None,   # UF_DESIGN_2026_12_22
     ro_membrane_override: Optional[str] = None,  # per-pass membrane override
 ) -> dict:
     """Run the physics-based membrane aging projection.
@@ -962,6 +963,7 @@ def _run_projection_core(
         "antiscalant_product":   antiscalant_product,
     }
     if uf_module:    input_dict["uf_module"]    = uf_module
+    if uf_config:    input_dict["uf_config"]    = uf_config
     if pass1:        input_dict["pass1"]        = pass1
     if pass2:        input_dict["pass2"]        = pass2
     if conditioning: input_dict["conditioning"] = conditioning
@@ -1371,6 +1373,7 @@ def calculate_system_physics(data: PhysicsCalcInput):
             conditioning = data.conditioning.model_dump() if data.conditioning else None,
             recycle      = data.recycle.model_dump()      if data.recycle      else None,
             uf_module    = data.uf_module,
+            uf_config    = getattr(data, "uf_config", None),
         )
 
         baseline        = core["baseline"]
@@ -1389,6 +1392,19 @@ def calculate_system_physics(data: PhysicsCalcInput):
     except Exception as e:
         import traceback
         traceback.print_exc()
+        raise HTTPException(status_code=500, detail=str(e))
+
+# UF_DESIGN_2026_12_22: UF design for the UF popup - same engine and inputs as /api/calculate-system.
+# Body: {target_flow_m3h, uf_module, uf_config, source_type, feed_water: {temperature, temp_min, temp_max, tss, turbidity, toc, ph},
+#        economic_params: {uf_membrane_lifetime}}
+@app.post("/api/uf-design")
+def uf_design(data: dict):
+    try:
+        from uf_engine import design_uf
+        return design_uf(data)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
 if __name__ == "__main__":

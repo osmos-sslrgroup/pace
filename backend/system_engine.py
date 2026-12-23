@@ -30,7 +30,7 @@ Orchestrates UF, RO, and NF calculations based on the selected technology train.
 import math
 import re
 from typing import Dict, Any, List
-from uf_engine import UFEngine
+from uf_engine import UFEngine, uf_operating_costs   # UF_DESIGN_2026_12_22
 from calc_engine import ROEngine, normalize_elements_per_vessel
 from membrane_database import MembraneDatabase
 
@@ -413,15 +413,34 @@ class SystemEngine:
     # Shared helpers (used by calculate_system and the recycle solver)
     # ------------------------------------------------------------------
     def _run_uf(self, feed: Dict[str, Any], input_data: Dict[str, Any], gross_flow: float) -> Dict[str, Any]:
-        """Run the UF engine on a given gross (fresh) feed flow."""
+        """
+        Run the UF engine on a given gross (fresh) feed flow.
+        UF_DESIGN_2026_12_22: passes the saved UF design (uf_config from the UF popup), the Feed Data TSS /
+        min. / max. temperature / TOC and the feed source; without uf_config the engine sizes the UF itself
+        from the water-type starting values (uf_design_basis.py), for >= 90 % recovery.
+        """
+        cfg = input_data.get("uf_config") or {}
+        if hasattr(cfg, "model_dump"):
+            cfg = cfg.model_dump()
+        eco = input_data.get("economic_params") or {}
+        if hasattr(eco, "model_dump"):
+            eco = eco.model_dump()
+        module = cfg.get("module") or input_data.get("uf_module")
         return self.uf_engine.simulate_uf(
             gross_feed_flow_m3h=gross_flow,
             temp_c=feed.get("temperature", 25.0),
-            module_name=input_data.get("uf_module", "PERMA-UF-i0875s40"),
-            feed_turbidity=feed.get("turbidity", 20.0),
-            feed_tss=feed.get("tss", 30.0),
-            feed_tds=feed.get("tds", sum([v for k, v in feed.items() if isinstance(v, (int, float)) and k not in ["temperature", "ph", "turbidity", "tss", "tds"]])),
-            feed_ph=feed.get("ph", 7.3)
+            module_name=module,
+            feed_turbidity=feed.get("turbidity", 0.0) or 0.0,
+            feed_tss=feed.get("tss"),
+            feed_tds=feed.get("tds", sum([v for k, v in feed.items() if isinstance(v, (int, float)) and k not in ["temperature", "ph", "turbidity", "tss", "tds", "temp_min", "temp_max", "toc"]])),
+            feed_ph=feed.get("ph", 7.0),
+            uf_config=cfg,
+            temp_min=feed.get("temp_min"),
+            temp_max=feed.get("temp_max"),
+            water_type=input_data.get("uf_water_type"),
+            source_type=input_data.get("source_type"),
+            module_life_years=eco.get("uf_membrane_lifetime") or 7.0,
+            feed_toc=feed.get("toc"),
         )
 
     @staticmethod
@@ -510,7 +529,7 @@ class SystemEngine:
             q_annual = q_net * hours_pa
 
             uf_modules = uf_summary.get("total_modules", uf_res.get("sizing", {}).get("total_modules", 1))
-            uf_module_name = input_data.get("uf_module", "PERMA-UF-i0875s40")
+            uf_module_name = uf_summary.get("module_type") or input_data.get("uf_module")   # UF_DESIGN_2026_12_22
             uf_mod = MembraneDatabase.get_uf_module(uf_module_name)
             uf_unit_cost = eco_params.get("uf_module_cost") or eco_params.get("uf_module_cost_inr") or uf_mod.get("unit_cost_inr", 100000.0)
             uf_capex_mem = uf_modules * uf_unit_cost
@@ -519,14 +538,12 @@ class SystemEngine:
             cont_factor = eco_params.get("contingency_factor", 0.10)
             uf_capex_total = uf_equip_sub * (1.0 + ic_factor) * (1.0 + cont_factor)
 
-            feed_kw = uf_mod.get("feed_pump_kw_per_module", 0.75)
-            bw_kw = uf_mod.get("backwash_pump_kw_per_module", 1.10)
-            uf_kw = (feed_kw + bw_kw) * uf_modules
-            tariff = eco_params.get("electricity_tariff", 7.50)
-            uf_energy_pa = uf_kw * hours_pa * tariff
+            # UF_DESIGN_2026_12_22: pump power and CEB chemicals from the UF design (uf_engine.uf_operating_costs)
+            _uo = uf_operating_costs(uf_res, eco_params)
+            uf_energy_pa = _uo["energy_cost_pa_inr"]
             uf_life = eco_params.get("uf_membrane_lifetime", 7.0)
             uf_repl_pa = uf_capex_mem / max(1.0, uf_life)
-            uf_chem_pa = 7.0e-3 * q_annual * 30.0
+            uf_chem_pa = _uo["chemical_cost_pa_inr"]
             uf_opex_total = uf_energy_pa + uf_repl_pa + uf_chem_pa
 
             discount_rate = eco_params.get("discount_rate", 0.10)
@@ -543,10 +560,11 @@ class SystemEngine:
 
             result["economics"] = {
                 "capex": {"total_capex_inr": round(uf_capex_total, 2), "uf_membranes_inr": round(uf_capex_mem, 2)},
-                "opex": {"total_opex_pa_inr": round(uf_opex_total, 2), "energy_cost_pa_inr": round(uf_energy_pa, 2), "uf_mem_repl_pa_inr": round(uf_repl_pa, 2)},
+                "opex": {"total_opex_pa_inr": round(uf_opex_total, 2), "energy_cost_pa_inr": round(uf_energy_pa, 2), "uf_mem_repl_pa_inr": round(uf_repl_pa, 2),
+                         "uf_ceb_chemicals_pa_inr": round(uf_chem_pa, 2), "uf_power": _uo},
                 "metrics": {"cost_per_kl_inr": round(cost_per_kl, 2), "annual_production_kl": round(q_annual, 0)}
             }
-            result["uf_module"] = input_data.get("uf_module", "PERMA-UF-i0875s40")
+            result["uf_module"] = ((result.get("uf_results") or {}).get("overview") or {}).get("module_type") or input_data.get("uf_module", "PERMA-UF-i0875s40")
             result["target_flow_m3h"] = target_flow
             return result
 
@@ -881,7 +899,7 @@ class SystemEngine:
 
                 uf_res = result.get("uf_results")
                 if uf_res:
-                    uf_mod_name = input_data.get("uf_module", "PERMA-UF-i0875s40")
+                    uf_mod_name = uf_res["overview"].get("module_type") or input_data.get("uf_module")   # UF_DESIGN_2026_12_22
                     uf_mod = MembraneDatabase.get_uf_module(uf_mod_name)
                     n_uf_modules = uf_res["overview"]["total_modules"]
 
@@ -890,28 +908,19 @@ class SystemEngine:
                     uf_unit_cost = eco_params.get("uf_module_cost", uf_mod.get("unit_cost_inr", 120000.0))
                     c_uf_modules = n_uf_modules * uf_unit_cost
 
-                    uf_feed_kw = uf_mod.get("feed_pump_kw_per_module", 0.75) * n_uf_modules
-                    uf_bw_kw   = uf_mod.get("backwash_pump_kw_per_module", 1.10) * n_uf_modules
-                    c_uf_pumps = (uf_feed_kw + uf_bw_kw) * pump_cost_kw
-
-                    # OPEX: UF energy (feed + BW pumps), CEB chemicals, UF membrane replacement
-                    avail_uf = eco_params.get("plant_availability", 0.90)
-                    hours_pa_uf = avail_uf * 8760.0
-                    tariff = eco_params.get("electricity_tariff", 7.50)
-                    uf_energy_cost_pa = (uf_feed_kw + uf_bw_kw) * hours_pa_uf * tariff
-
-                    # CEB chemicals: ~7 g per m³ of net UF permeate (citric acid + NaOCl blended)
-                    # Industry practice: dilute CEB ~2x per week, ~200 mg/L NaOCl + 2000 mg/L citric acid
-                    # Effective dose blended across production volume ≈ 0.007 kg/m³ net permeate
-                    net_uf_flow_m3h = uf_res["overview"]["net_product_m3h"]
-                    ceb_kg_pa = 0.007 * net_uf_flow_m3h * hours_pa_uf   # 7 g/m³ net permeate
-                    uf_chem_cost_pa = ceb_kg_pa * 30.0                   # ₹30/kg average CEB chemical cost
+                    # UF_DESIGN_2026_12_22: pumps sized from the UF design (installed kW x pump cost/kW),
+                    # energy from the average kW, CEB chemicals from the calculated consumption
+                    _uo = uf_operating_costs(uf_res, eco_params)
+                    c_uf_pumps = _uo["installed_kw"] * pump_cost_kw
+                    uf_energy_cost_pa = _uo["energy_cost_pa_inr"]
+                    uf_chem_cost_pa = _uo["chemical_cost_pa_inr"]
 
                     # UF module replacement: ~7 year life
                     uf_mem_life = eco_params.get("uf_membrane_lifetime", 7.0)
                     uf_mem_repl_pa = c_uf_modules / uf_mem_life if uf_mem_life > 0 else 0.0
 
                     uf_capex_breakdown = {
+                        "uf_power": _uo,
                         "uf_modules_inr": round(c_uf_modules, 2),
                         "uf_pumps_inr": round(c_uf_pumps, 2),
                         "uf_modules_count": n_uf_modules,
@@ -1019,7 +1028,7 @@ class SystemEngine:
                 }
 
         result["ro_membrane"] = input_data.get("ro_membrane", "BW30-400")
-        result["uf_module"] = input_data.get("uf_module", "PERMA-UF-i0875s40")
+        result["uf_module"] = ((result.get("uf_results") or {}).get("overview") or {}).get("module_type") or input_data.get("uf_module", "PERMA-UF-i0875s40")
         result["stages_count"] = input_data.get("stages", 2)
         result["vessels_per_stage"] = input_data.get("vessels_per_stage", [4, 2])
         result["elements_per_vessel"] = _epv_out(input_data.get("elements_per_vessel", 6),

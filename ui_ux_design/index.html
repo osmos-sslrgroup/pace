@@ -960,8 +960,30 @@
                         <div class="input-group" id="calc-uf-module-group" style="display: none;">
                             <label>UF Module Model</label>
                             <select id="calc-uf-module">
-                                <option value="IntegraTec-SFD-2880">IntegraTec SFD-2880</option>
-                                <option value="SFP-2860">DuPont SFP-2860</option>
+                                <option value="PERMA-UF-i0875s40">PERMA-UF-i0875s40 (40 m²)</option>
+                                <option value="PERMA-UF-iH0860">PERMA-UF-iH0860 (40 m²)</option>
+                                <option value="PERMA-UF-0697">PERMA-UF-0697 (50 m²)</option>
+                                <option value="PERMA-UF-i1066">PERMA-UF-i1066 (50 m²)</option>
+                                <option value="PERMA-UF-2860T" selected>PERMA-UF-2860T (51 m²)</option>
+                                <option value="PERMA-UF-i0975">PERMA-UF-i0975 (55 m²)</option>
+                                <option value="PERMA-UF-0776">PERMA-UF-0776 (56 m²)</option>
+                                <option value="PERMA-UF-0992">PERMA-UF-0992 (60 m²)</option>
+                                <option value="PERMA-UF-i1066X">PERMA-UF-i1066X (60 m²)</option>
+                                <option value="PERMA-UF-i0876s">PERMA-UF-i0876s (64 m²)</option>
+                                <option value="PERMA-UF-0697X">PERMA-UF-0697X (65 m²)</option>
+                                <option value="PERMA-UF-iP70">PERMA-UF-iP70 (70 m²)</option>
+                                <option value="PERMA-UF-0886TX">PERMA-UF-0886TX (72 m²)</option>
+                                <option value="PERMA-UF-2880T">PERMA-UF-2880T (77 m²)</option>
+                                <option value="PERMA-UF-2880">PERMA-UF-2880 (77 m²)</option>
+                                <option value="PERMA-UF-P77">PERMA-UF-P77 (77 m²)</option>
+                                <option value="PERMA-UF-1079">PERMA-UF-1079 (80 m²)</option>
+                                <option value="PERMA-UF-2880X">PERMA-UF-2880X (80 m²)</option>
+                                <option value="PERMA-UF-i1077">PERMA-UF-i1077 (80 m²)</option>
+                                <option value="PERMA-UF-iP80">PERMA-UF-iP80 (80 m²)</option>
+                                <option value="PERMA-UF-i1183">PERMA-UF-i1183 (81 m²)</option>
+                                <option value="PERMA-UF-1092">PERMA-UF-1092 (105 m²)</option>
+                                <option value="PERMA-UF-1092T">PERMA-UF-1092T (105 m²)</option>
+                                <option value="PERMA-UF-1075T">PERMA-UF-1075T (120 m²)</option>
                             </select>
                         </div>
                     </div>
@@ -2022,16 +2044,18 @@
                                 <!-- TORAY_AGING 14 Dec 2026: Toray DS2 names and order; codes unchanged -->
                                 <option value="90.0" data-source-type="RO_PERMEATE">RO Permeate</option>
                                 <option value="90.0" data-source-type="RO_PERMEATE_HIGH_PH">RO Permeate (High pH)</option>
-                                <option value="75.0" data-source-type="WELL_WATER" selected>Brackish Well</option>
-                                <option value="80.0" data-source-type="SURFACE_SDI3">Brackish Surface MF/UF</option>
-                                <option value="75.0" data-source-type="SURFACE">Brackish Surface</option>
-                                <option value="45.0" data-source-type="SEAWATER_BEACH">Sea Well</option>
-                                <option value="40.0" data-source-type="SEAWATER">Sea Open</option>
-                                <option value="75.0" data-source-type="WASTEWATER_UF">Tertiary Waste MF/UF</option>
-                                <option value="70.0" data-source-type="WASTEWATER">Tertiary Waste (Filtered)</option>
+                                <option value="75.0" data-source-type="WELL_WATER" data-uf-type="Well water" selected>Brackish Well</option>
+                                <option value="80.0" data-source-type="SURFACE_SDI3" data-uf-type="Surface water">Brackish Surface MF/UF</option>
+                                <option value="75.0" data-source-type="SURFACE" data-uf-type="Surface water">Brackish Surface</option>
+                                <option value="75.0" data-source-type="WELL_WATER" data-uf-type="Soft water">Soft Water</option>
+                                <option value="75.0" data-source-type="WELL_WATER" data-uf-type="Municipal water">Municipal Water</option>
+                                <option value="45.0" data-source-type="SEAWATER_BEACH" data-uf-type="Sea water">Sea Well</option>
+                                <option value="40.0" data-source-type="SEAWATER" data-uf-type="Sea water">Sea Open</option>
+                                <option value="75.0" data-source-type="WASTEWATER_UF" data-uf-type="Waste water">Tertiary Waste MF/UF</option>
+                                <option value="70.0" data-source-type="WASTEWATER" data-uf-type="Waste water">Tertiary Waste (Filtered)</option>
                                 <!-- old PACE types, no Toray equivalent: hidden; an old project opens as Brackish Well -->
-                                <option value="80.0" data-source-type="LOW_TDS" hidden style="display:none">Brackish Well</option>
-                                <option value="75.0" data-source-type="BRACKISH_GW" hidden style="display:none">Brackish Well</option>
+                                <option value="80.0" data-source-type="LOW_TDS" data-uf-type="Well water" hidden style="display:none">Brackish Well</option>
+                                <option value="75.0" data-source-type="BRACKISH_GW" data-uf-type="Well water" hidden style="display:none">Brackish Well</option>
                             </select>
                         </div>
                         <div class="input-group">
@@ -2713,23 +2737,23 @@
                         <div style="display: flex; flex-direction: column; gap: 0.75rem; padding: 0.5rem 0 0 0;">
                             <div class="user-info-field">
                                 <label>First Name:</label>
-                                <input type="text" id="user-first-name" value="Wave">
+                                <input type="text" id="user-first-name">
                             </div>
                             <div class="user-info-field">
                                 <label>Last Name:</label>
-                                <input type="text" id="user-last-name" value="Tango">
+                                <input type="text" id="user-last-name">
                             </div>
                             <div class="user-info-field">
                                 <label>Company:</label>
-                                <input type="text" id="user-company" value="DuPont">
+                                <input type="text" id="user-company">
                             </div>
                             <div class="user-info-field">
                                 <label>E-mail:</label>
-                                <input type="email" id="user-email" value="WAVE@dupont.com">
+                                <input type="email" id="user-email">
                             </div>
                             <div class="user-info-field">
                                 <label>Office:</label>
-                                <input type="text" id="user-office" value="6031">
+                                <input type="text" id="user-office">
                             </div>
                             <div class="user-info-field">
                                 <label>Mobile:</label>
@@ -3594,6 +3618,570 @@
     })();
     </script>
 
+    <!-- ===== UF system design popup - added 21 Dec 2026, connected to the backend 22 Dec 2026 (UF_DESIGN_2026_12_22) =====
+         Paste just before </body>, after the other add-on blocks (apply_uf_design.py does this; it replaces the 21 Dec block).
+         22 Dec 2026:
+         - Every /api/calculate-system, /calculate-system-physics, /generate-calculation-report, /recommend-membrane,
+           /auto-select-membrane request with "UF" in technology_train gets  uf_config = PACE_UF_CONFIG.inputs  and
+           uf_module = the saved module. feed_water always gets tss, temp_min, temp_max from Feed Data (when entered).
+         - uf_engine.py uses the same water balance as compute() below (checked: 300 random designs, same results),
+           so the preview and the backend agree. On save the design is also sent to /api/uf-design and the backend
+           result is kept in PACE_UF_CONFIG.backend.
+         - Module data (area, flux range, limits, permeability, hold-up) is read from /api/membranes when available,
+           so membrane_database.py is the one source; the list below is the fallback.
+         - After a calculation the UF Summary card also shows average flux, net filtrate, peak feed and NaOCl life.
+         - Small flows: no more online trains than modules needed (same in uf_engine).
+         - Process Diagram: a "UF system" strip with the UF design values (module, trains x modules, feed, net filtrate,
+           waste, recovery, flux, filtration time, TMP, peak feed) is added under the diagram after each UF calculation.
+         - UF feed water type is read-only in the popup: it follows Feed Data > Feed Water Type (option attribute
+           data-uf-type, else the code map). Soft Water and Municipal Water are Feed Data options.
+         - Project save / load: the UF design, TSS and min. / max. temperature are saved in the project file and
+           restored on Open Project, without changes to script.js (see "project save / load" below).
+         Earlier notes (21 Dec 2026):
+         - Replaces the "UF Module Model" dropdown (#calc-uf-module) with a field that opens this popup.
+           The original <select> stays in the page (hidden) and still holds the module name for script.js.
+         - "Save UF design" stores everything in window.PACE_UF_CONFIG and fires the event "pace:uf-config".
+         - Figures shown are a front-end preview (compute()); replace them with uf_engine results later.
+         - Adds to FEED DATA: TSS (#tss) after Turbidity, Min. / Max. temperature (#temp-min, #temp-max) after Temperature.
+           Project save / load in script.js must include these three ids.
+         - Minimum UF recovery is MIN_REC (90 %): the filtration duration is set to reach it, and saving is blocked below it.
+         - Datasheet limits (max feed / backwash pressure, max TMP, max temperature, pH) from the 24 Permionics datasheets: warnings only.
+         - Module list = Modules.xlsx, sheet "VUF-Hollow Fiber" (24 modules), same as membrane_database.py UF_MODULES. -->
+    <style>
+        #ufx { --b:var(--card-border,#d5dbe6); --t:var(--text-primary,#0f172a); --m:var(--text-secondary,#526077); --c:var(--card-bg,#fff); --i:var(--input-bg,#fff); --a:#2563eb; --soft:rgba(37,99,235,.09);
+               width:min(1240px,96vw); max-width:none; height:min(900px,94vh); max-height:none; padding:0; border:0; border-radius:12px; background:var(--c); color:var(--t); font:14px/1.45 'Plus Jakarta Sans',system-ui,sans-serif; overflow:hidden; }
+        #ufx[open] { display:flex; flex-direction:column; }
+        #ufx::backdrop { background:rgba(15,23,42,.6); }
+        #ufx * { box-sizing:border-box; min-width:0; }
+        #ufx button, #ufx input, #ufx select { font:inherit; color:inherit; }
+        #ufx :focus-visible, #ufx-open:focus-visible { outline:3px solid #60a5fa; outline-offset:2px; }
+        #ufx .hd { background:#1e40af; color:#fff; padding:12px 18px; display:flex; align-items:center; gap:14px; }
+        #ufx .hd h2 { margin:0; font-size:18px; font-weight:700; color:#fff; } #ufx .hd p { margin:1px 0 0; font-size:13px; color:#dbe7ff; }
+        #ufx .x { margin-left:auto; width:40px; height:40px; border:0; border-radius:8px; background:rgba(255,255,255,.14); font-size:22px; cursor:pointer; flex:none; }
+        #ufx .kp { display:grid; grid-template-columns:repeat(5,1fr); border-bottom:1px solid var(--b); }
+        #ufx .kp div { padding:9px 18px; border-right:1px solid var(--b); font-size:13px; color:var(--m); } #ufx .kp div:last-child { border:0; }
+        #ufx .kp b { display:block; font-size:20px; line-height:1.2; color:var(--t); font-variant-numeric:tabular-nums; } #ufx .kp .bad b { color:#dc2626; }
+        #ufx .bd { flex:1; min-height:0; display:grid; grid-template-columns:186px 1fr; }
+        #ufx nav { border-right:1px solid var(--b); padding:12px 10px; display:flex; flex-direction:column; gap:4px; }
+        #ufx nav button { text-align:left; border:0; background:none; padding:10px 12px; border-radius:8px; cursor:pointer; font-weight:600; display:flex; justify-content:space-between; gap:8px; white-space:nowrap; }
+        #ufx nav button:hover { background:var(--soft); } #ufx nav button[aria-selected=true] { background:var(--a); color:#fff; }
+        #ufx nav i { font-style:normal; background:#dc2626; color:#fff; border-radius:99px; min-width:20px; text-align:center; font-size:13px; line-height:20px; }
+        #ufx main { overflow-y:auto; padding:16px 18px; }
+        #ufx .g { display:grid; grid-template-columns:repeat(3,1fr); gap:14px; align-items:start; }
+        #ufx .g.two { grid-template-columns:1fr 1fr; } #ufx .g.four { grid-template-columns:repeat(4,1fr); } #ufx .wide { grid-column:1/-1; }
+        #ufx .stack { display:grid; gap:14px; }
+        #ufx fieldset { border:1px solid var(--b); border-radius:10px; padding:12px 14px 14px; margin:0; } #ufx legend { font-weight:700; padding:0 6px; font-size:14px; }
+        #ufx .f { display:grid; grid-template-columns:1fr 132px; gap:2px 10px; align-items:center; padding:4px 0; }
+        #ufx .f.s { grid-template-columns:1fr; } #ufx .f small { grid-column:1/-1; text-align:right; color:var(--m); font-size:13px; } #ufx .f.s small { text-align:left; }
+        #ufx .f.err small { color:#dc2626; font-weight:600; }
+        #ufx .u { display:flex; align-items:center; border:1px solid var(--input-border,#94a3b8); border-radius:7px; background:var(--i); overflow:hidden; }
+        #ufx .u input { width:100%; border:0; background:none; padding:8px 4px 8px 8px; text-align:right; outline-offset:-3px; font-variant-numeric:tabular-nums; } #ufx .u span { color:var(--m); font-size:13px; padding-right:8px; white-space:nowrap; flex:none; }
+        #ufx .err .u { border-color:#dc2626; box-shadow:0 0 0 1px #dc2626; } #ufx .off { opacity:.5; }
+        #ufx select { width:100%; border:1px solid var(--input-border,#94a3b8); border-radius:7px; background:var(--i); padding:8px; min-height:38px; } #ufx select option { color:#0f172a; background:#fff; }
+        #ufx .note { font-size:13px; color:var(--m); margin:6px 0 0; }
+        #ufx .sw { display:flex; align-items:center; gap:9px; font-weight:700; cursor:pointer; padding:4px 0 8px; }
+        #ufx .sw input { appearance:none; width:38px; height:22px; border-radius:99px; background:#94a3b8; position:relative; cursor:pointer; margin:0; flex:none; } #ufx .sw input::after { content:""; position:absolute; inset:3px auto auto 3px; width:16px; height:16px; border-radius:50%; background:#fff; transition:left .15s; }
+        #ufx .sw input:checked { background:#16a34a; } #ufx .sw input:checked::after { left:19px; }
+        #ufx .sp { display:flex; flex-wrap:wrap; gap:6px 18px; margin:8px 0 0; padding:0; list-style:none; color:var(--m); } #ufx .sp b { color:var(--t); }
+        #ufx .seq { display:flex; gap:3px; flex-wrap:wrap; margin-top:4px; } #ufx .seq div { background:var(--soft); border-top:4px solid var(--a); padding:6px 8px; font-size:13px; } #ufx .seq b { display:block; }
+        #ufx .tb { overflow-x:auto; } #ufx table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; } #ufx th, #ufx td { padding:7px 10px; border-bottom:1px solid var(--b); text-align:right; } #ufx th { font-size:13px; color:var(--m); } #ufx tr.on { background:var(--soft); font-weight:700; }
+        #ufx .bt { border:1px solid var(--a); color:var(--a); background:none; border-radius:7px; padding:8px 16px; font-weight:700; cursor:pointer; min-height:38px; } #ufx td .bt { padding:3px 12px; min-height:32px; } #ufx .bt.p { background:var(--a); color:#fff; } #ufx .bt.q { border-color:var(--b); color:var(--t); }
+        #ufx .pf { margin-top:14px; border:1px solid var(--b); border-radius:10px; overflow-x:auto; } #ufx svg { display:block; width:100%; min-width:860px; height:auto; }
+        #ufx svg text { font-size:13px; fill:var(--m); } #ufx svg .v { fill:var(--t); font-weight:700; } #ufx svg g { transition:opacity .2s; } #ufx svg g.dim { opacity:.2; }
+        #ufx .ft { border-top:1px solid var(--b); padding:10px 18px; display:flex; align-items:center; gap:10px; flex-wrap:wrap; } #ufx .ft p { margin:0; flex:1 1 260px; font-size:13px; color:var(--m); } #ufx .ft p.bad { color:#dc2626; font-weight:600; }
+        #ufx-open { width:100%; text-align:left; display:flex; justify-content:space-between; align-items:center; gap:10px; padding:9px 12px; border:1.5px solid #2563eb; border-radius:7px; background:var(--input-bg,#fff); color:var(--text-primary,#0f172a); font:600 14px/1.35 'Plus Jakarta Sans',system-ui,sans-serif; cursor:pointer; }
+        #ufx-open small { display:block; font-weight:500; font-size:13px; color:var(--text-secondary,#526077); } #ufx-open em { font-style:normal; color:#2563eb; white-space:nowrap; } [data-theme=dark] #ufx-open em { color:#93b8ff; } [data-theme=dark] #ufx .bt:not(.p):not(.q) { color:#93b8ff; border-color:#93b8ff; } [data-theme=dark] #ufx :is(.err small,.ft p.bad,.kp .bad b) { color:#ff9a9a; }
+        @media (max-width:900px) { #ufx { width:100vw; height:100dvh; border-radius:0; } #ufx .bd { grid-template-columns:1fr; grid-template-rows:auto 1fr; } #ufx nav { flex-direction:row; overflow-x:auto; border:0; border-bottom:1px solid var(--b); } #ufx nav button { flex:none; } #ufx .g, #ufx .g.two, #ufx .g.four { grid-template-columns:1fr; } #ufx .kp { grid-template-columns:repeat(3,1fr); } #ufx .kp div { padding:6px 12px; border-right:0; } #ufx .kp b { font-size:17px; } #ufx .u input, #ufx select { font-size:16px; } }
+    </style>
+    <script>
+    (function () {
+        "use strict";
+        const $ = id => document.getElementById(id);
+        const MIN_REC = 90;                                 // %, minimum UF recovery
+        const CL_MAX = 2000, CL_LIFE = 1500000;                          // NaOCl: max mg/L at any time; max ppm·h over the module life
+        const recOk = x => Math.round(x * 10) / 10 >= MIN_REC;          // compared as displayed, to one decimal
+        // Permionics UF design flux range by feed water, LMH (given 21 Dec 2026), instantaneous: during filtration
+        const UWT = { "Soft water":[55,60], "Municipal water":[55,60], "Well water":[55,65], "Surface water":[55,60], "Sea water":[40,50], "Waste water":[45,55] };
+        // Feed Data water-type code -> UF water type (RO permeate types: none, the user picks)
+        const FROM_FEED = { WELL_WATER:"Well water", LOW_TDS:"Well water", BRACKISH_GW:"Well water", SURFACE:"Surface water", SURFACE_SDI3:"Surface water",
+                            SEAWATER:"Sea water", SEAWATER_BEACH:"Sea water", WASTEWATER:"Waste water", WASTEWATER_UF:"Waste water" };
+        // ---- Permionics UF modules, from Modules.xlsx: area m2, system flux range LMH, pore size um, material
+        const MODS = {};
+        [["i0875s40",40,40,200,.02,"PES"],["iH0860",40,40,200,.02,"PES"],["0697",50,30,120,.02,"PVDF"],["i1066",50,40,200,.02,"PES"],["2860T",51,35,120,.08,"PVDF"],
+         ["i0975",55,40,200,.02,"PES"],["0776",56,30,135,.02,"PVDF"],["0992",60,30,180,.02,"PVDF"],["i1066X",60,40,200,.02,"PES"],["i0876s",64,40,200,.02,"PES"],["0697X",65,30,120,.02,"PVDF"],
+         ["iP70",70,40,200,.02,"PES"],["2880",77,30,120,.02,"PVDF"],["2880T",77,35,120,.08,"PVDF"],["P77",77,30,120,.02,"PVDF"],["2880X",80,30,120,.02,"PVDF"],
+         ["i1077",80,50,180,.02,"PES"],["iP80",80,40,200,.02,"PES"],["i1183",81,50,180,.02,"PES"],["1075T",120,35,135,.08,"PVDF"],
+         ["0886TX",72,35,120,.08,"PVDF"],["1079",80,40,180,.02,"PVDF"],["1092",105,30,120,.02,"PVDF"],["1092T",105,35,120,.08,"PVDF"]]
+            .sort((a, b) => a[1] - b[1])
+            .forEach(([n, area, lo, hi, pore, mat]) => { MODS["PERMA-UF-" + n] = { area, lo, hi, pore, mat, tech: n === "0992" ? "EPOXY/PU" : pore === .08 ? "TIPS" : "NIPS" }; });
+        // operating limits from the Permionics datasheets (UF.zip, 22 Dec 2026), bar: [max feed, max backwash, max TMP, max °C, pH min, pH max]
+        // iH0860: no max feed pressure on its sheet (null). Values in the sheets are MPa; 1 MPa = 10 bar.
+        const LIM = { "0697":[6,2.5,2,40,2,11], "0697X":[6,2.5,2,40,2,11], "0776":[6,2.5,2,40,2,11], "0886TX":[3,2.5,3,40,2,11], "0992":[3,2.5,2,40,2,11],
+            "1075T":[4,2,3,40,5,10], "1079":[5,2.5,2,40,2,11], "1092":[5,2.5,2,40,2,11], "1092T":[5,2.5,2,40,2,11], "2860T":[6,2.5,3,40,2,11],
+            "2880":[6,2.5,2.1,40,2,11], "2880T":[6,2.5,3,40,2,11], "2880X":[6,2.5,2,40,2,11], "P77":[6,2.5,2,40,2,11], "i0875s40":[5,2.5,2,40,2,12],
+            "i0876s":[5,2.5,2,40,2,12], "i0975":[5,3,3,40,2,12], "i1066":[5,2.5,2,40,3,11], "i1066X":[5,2.5,2,40,3,11], "i1077":[5,2.5,2,40,2,12],
+            "i1183":[3,2,2,40,1,13], "iH0860":[null,3,3,40,3,11], "iP70":[5,2.5,2,40,2,11], "iP80":[5,2.5,2,40,2,11] };
+        Object.entries(LIM).forEach(([k, [pf, pb, tmp, t, ph1, ph2]]) => Object.assign(MODS["PERMA-UF-" + k], { pFeed: pf, pBwMax: pb, tmpMax: tmp, tMax: t, ph: [ph1, ph2] }));
+        // clean permeability at 25 C (LMH/bar) and hold-up (L), worked back from the 18 Dec 2026 projections of the equivalent 51 and 77 m2 modules.
+        // Other modules: 140 is an ESTIMATE until their datasheets are available. (membrane_database.py has 400 for all, which gives a TMP about 3 times too low.)
+        Object.keys(MODS).forEach(k => { MODS[k].lp = 140; MODS[k].est = true; });
+        Object.assign(MODS["PERMA-UF-2860T"], { lp: 180, hold: 35, est: false });
+        ["PERMA-UF-2880", "PERMA-UF-2880T", "PERMA-UF-P77"].forEach(k => Object.assign(MODS[k], { lp: 140, hold: 39, est: false }));
+        // settings that change with the water type, from the projections of 18 Dec 2026 (waste) and 21 Dec 2026 (well, surface, sea).
+        // Soft and municipal water: no projection yet, they use the defaults.
+        // These are STARTING VALUES only: CEB, acid and CIP settings vary with feed quality, module and conditions. Do not raise warnings
+        // when the user changes them; values the user has edited (S.edited) are kept when the water type changes.
+        const CLEAN = { bwFlux:110, cebFlux:60, ffFlow:4.6, air:10, cipFlow:1.5, bwFf:30, cebFf:30, cebmin:400, cebalkOn:true, cebalk:650, ceboxi:750, bwOxiOn:true, bwOxi:2 };
+        const PRESET = { "Well water": { ...CLEAN, acidInt:336, alkInt:168, cipInt:90 }, "Surface water": { ...CLEAN, acidInt:168, alkInt:24, cipInt:30 }, "Sea water": { ...CLEAN, acidInt:168, alkInt:24, cipInt:60 },
+                         "Waste water": { ffFlow:3, air:15, cipFlow:2, acidInt:36, alkInt:12, cipInt:30, bwFf:50, cebFf:50, cebmin:400, cebalkOn:true, cebalk:650, ceboxi:750, bwOxiOn:true, bwOxi:2 } };
+        // commercial chemicals: [strength fraction, density kg/L]; density null = powder (kg)
+        const CHEM = { "HCl (32%)":[.32,1.16], "H2SO4 (98%)":[.98,1.84], "Citric acid (100%)":[1,null], "Oxalic acid (100%)":[1,null], "NaOH (50%)":[.5,1.525], "NaOCl (12%)":[.12,1.135], "H2O2 (35%)":[.35,1.13] };
+        const KIND = { min:["Mineral acid",["HCl (32%)","H2SO4 (98%)"]], org:["Organic acid",["Citric acid (100%)","Oxalic acid (100%)"]], alk:["Alkali",["NaOH (50%)"]], oxi:["Oxidant",["NaOCl (12%)","H2O2 (35%)"]] };
+        const WT = ["UF filtrate","Pretreated","RO permeate","RO concentrate"];
+
+        // ---- field definitions: key -> [label, default, unit, min, max]
+        const N = {
+            strRec:["Strainer recovery",99.5,"%",1,100], strSize:["Strainer size",150,"µm",1,1000],
+            tmpBw:["Backwash",0,"mbar/h",0,1000], tmpAcid:["Acid CEB",0,"mbar/h",0,1000], tmpAlk:["Alkali CEB",0,"mbar/h",0,1000], tmpCip:["CIP",0,"mbar/h",0,1000], tmpMini:["Mini-CIP",0,"mbar/h",0,1000],
+            flux:["Filtrate flux (during filtration)",35,"LMH",35,120], bwFlux:["Backwash flux",100,"LMH",40,120], cebFlux:["CEB flux",100,"LMH",60,120], ffFlow:["Forward flush / module",1.9,"m³/h",0,6.25], air:["Air flow / module",12,"Nm³/h",10,20], cipFlow:["CIP recycle / module",1.5,"m³/h",1,4], miniFlow:["Mini-CIP recycle / module",1.5,"m³/h",1,4],
+            tFilt:["Filtration duration",20,"min",1,240], acidInt:["Acid CEB",72,"h",1,8760], alkInt:["Alkali / oxidant CEB",12,"h",1,8760], cipInt:["CIP",60,"d",1,365], miniInt:["Mini-CIP",0,"d",0,365], mit:["Integrity test offline time / train",0,"min/day",0,1440],
+            trains:["Online trains",3,"",1,40], standby:["Standby trains",0,"",0,10], redundant:["Redundant trains",0,"",0,10], perTrain:["Modules / train",23,"",1,400],
+            bwAir:["Air scour",20,"s",0,600], bwDrain:["Drain",30,"s",0,600], bwTop:["Top backwash",30,"s",0,600], bwBot:["Bottom backwash",30,"s",0,600], bwFf:["Forward flush",70,"s",0,600], bwBetween:["Backwashes between air scour",1,"",1,50],
+            cebAir:["Air scour",20,"s",0,600], cebDrain:["Drain",30,"s",0,600], cebTop:["Top backwash",45,"s",0,600], cebBot:["Bottom backwash",45,"s",0,600], cebFf:["Forward flush",45,"s",0,600], cebSoak:["Chemical soaking",10,"min",0,240],
+            cipTemp:["Recycle temperature",35,"°C",5,45], cipBw:["Backwash cycles within a CIP",2,"",0,20], cipHeat:["Heating step",10,"min",0,600], cipRec:["Recycle",30,"min",0,600], cipSoak:["Chemical soaking",90,"min",0,1440],
+            pAir:["Maximum air scour pressure",.75,"bar",0,5], pFil:["Filtrate pressure",.5,"bar",0,10], pPipe:["Filtration piping drop, 25 °C",.4,"bar",0,10], pStr:["Strainer drop, 25 °C",.1,"bar",0,10], pBw:["Backwash piping drop, 25 °C",.5,"bar",0,10], pCip:["CIP piping drop, 35 °C",2.5,"bar",0,10],
+            store:["Chemical storage time",30,"days",1,365], refill:["Backwash-only tank refill, of filtrate flow",0,"%",0,100], szBwF:["Backwash + filtrate tank, of minimum",100,"%",50,500], szBw:["Backwash-only tank, of minimum",100,"%",50,500], szCip:["CIP tank, of module volume",200,"%",100,1000],
+            kwPlc:["PLC power / train",.1,"kW",0,50], kwValve:["Power / valve",0,"kW",0,5], valves:["Valves / train",6,"",0,50], tValve:["Valve open / close time",5,"s",0,120], toc:["TOC rejection",0,"%",0,100],
+            bwOxi:["Dose",0,"mg/L",0,5000]
+        };
+        const INT = new Set(["trains","standby","redundant","perTrain","bwBetween","cipBw","valves"]);
+        const D = { module:"PERMA-UF-2860T", edited:[], uwt:"", feedCode:"", cleaning:"CEB only", standbyOpt:"Constant operating flux, variable system output", tankOpt:"Backwash + filtrate",
+                    bwWater:"UF filtrate", ffWater:"Pretreated", protocol:"Normal protocol", bwOxiOn:false, bwOxiChem:"NaOCl (12%)", cebWater:"UF filtrate", cipWater:"UF filtrate" };
+        Object.keys(N).forEach(k => { D[k] = N[k][1]; });
+        [["ceb","min",1,550],["ceb","org",0,0],["ceb","alk",0,0],["ceb","oxi",1,350],["cip","min",1,2000],["cip","org",1,20000],["cip","alk",1,1000],["cip","oxi",1,2000]].forEach(([p, k, on, d]) => {
+            D[p + k + "On"] = !!on; D[p + k + "Chem"] = KIND[k][1][0]; D[p + k] = d; N[p + k] = ["Dose", d, "mg/L", 0, 50000];
+        });
+        let S = Object.assign({}, D), saved = null, tab = "design", dlg;
+
+        // ---- feed from PACE's Feed Data tab
+        function feed() {
+            const v = (id, d) => { const n = parseFloat(($(id) || {}).value); return isNaN(n) ? d : n; };
+            const lbl = (($("flow-unit-label") || {}).textContent || "").toLowerCase(), wt = $("water-type");
+            let q = v("flow", 100), t = v("temp", 25);
+            if (lbl.includes("gpm")) q /= 4.40287; else if (lbl.includes("gpd")) q /= 6340.13; else if (lbl.includes("/d")) q /= 24;
+            const isF = (($("temp-unit-label") || {}).textContent || "").includes("F"), c = x => x === null ? null : isF ? (x - 32) * 5 / 9 : x;
+            t = c(t);
+            return { q, t, tmin: c(v("temp-min", null)), tmax: c(v("temp-max", null)), tss: v("tss", null), code: ((wt && wt.selectedOptions && wt.selectedOptions[0] && wt.selectedOptions[0].getAttribute("data-source-type")) || "").trim(),
+                     uf: (wt && wt.selectedOptions && wt.selectedOptions[0] && (wt.selectedOptions[0].getAttribute("data-uf-type") || FROM_FEED[(wt.selectedOptions[0].getAttribute("data-source-type") || "").trim()])) || "", type: wt && wt.selectedOptions && wt.selectedOptions[0] ? wt.selectedOptions[0].textContent.trim() : "", turb: v("turbidity", 0), toc: v("toc", 0) };
+        }
+
+        // ---- PREVIEW: water balance checked against five membrane projections (18 Dec 2026: 2 x 51 m2 and 12 x 77 m2, waste water;
+        //      21 Dec 2026: 2 trains of 95 x 51 m2, well, surface and sea water).
+        //      flux = instantaneous flux during filtration (gross filtrate after the forward flush); avg = average including backwash and CEB stops.
+        function compute(s, fd) {
+            const m = MODS[s.module], n = s.trains * s.perTrain, area = n * m.area, valve = s.valves * s.tValve;
+            const wash = s.bwAir / Math.max(1, s.bwBetween) + s.bwDrain + s.bwTop + s.bwBot, tBw = (wash + s.bwFf + valve) / 60;                       // min
+            const hasCeb = s.cleaning !== "Mini-CIP only", acid = hasCeb && (s.cebminOn || s.ceborgOn), alk = hasCeb && (s.cebalkOn || s.ceboxiOn);
+            const cebPerH = (acid ? 1 / s.acidInt : 0) + (alk ? 1 / s.alkInt : 0);
+            // CEB = dosing steps + soak + one rinse backwash + forward flush; the rinse takes the place of a normal backwash
+            const tCeb = (s.cebAir + s.cebDrain + s.cebTop + s.cebBot + s.cebSoak * 60 + wash + s.cebFf + 2 * valve) / 60;
+            const on = Math.max(.01, 1 - tCeb * cebPerH / 60 - Math.min(s.mit, 1439) / 1440), avail = s.tFilt / (s.tFilt + tBw) * on, cyc = 60 / (s.tFilt + tBw) * on;
+            const qStr = fd.q * s.strRec / 100, bwTrain = s.bwFlux * m.area * s.perTrain / 1000, cebTrain = s.cebFlux * m.area * s.perTrain / 1000;
+            // water per module, m3/h
+            const bw1 = s.bwFlux * m.area / 1000 * (s.bwTop + s.bwBot) / 3600 * cyc, ceb1 = s.cebFlux * m.area / 1000 * (s.cebTop + s.cebBot) / 3600 * cebPerH;
+            const ff1 = s.ffFlow * (s.bwFf / 3600 * cyc + s.cebFf / 3600 * cebPerH);
+            const uses = [[s.ffWater, ff1], [s.bwWater, bw1], [s.cebWater, ceb1]], from = w => uses.reduce((a, u) => a + (u[0] === w ? u[1] : 0), 0);
+            const pre1 = from("Pretreated"), gross = qStr - pre1 * n, net = gross - from("UF filtrate") * n;
+            const flux = gross / avail * 1000 / area, need = Math.ceil(qStr / (s.flux * m.area * avail / 1000 + pre1) - 1e-9);
+            // peak feed = all trains filtering, or one train in forward flush while the others filter
+            const peak = Math.max(gross / avail, s.ffWater === "Pretreated" ? gross / avail * (s.trains - 1) / s.trains + s.ffFlow * s.perTrain : 0) / (s.strRec / 100);
+            const tCold = fd.tmin === null || fd.tmin === undefined ? fd.t : fd.tmin;          // coldest water = highest TMP
+            const vcf = Math.exp(1808 * (1 / (tCold + 273.15) - 1 / 298.15));
+            return { m, n, flux, avg: gross * 1000 / area, tBw, tCeb, qMax: peak, gross, net, waste: (bw1 + ceb1 + ff1) * n, rec: net / qStr * 100, bwTrain, cebTrain, need, tCold, tmp: flux * vcf / m.lp, pIn: s.pFil + s.pPipe + flux * vcf / m.lp, pBwEst: s.pBw + s.bwFlux * vcf / m.lp,
+                     cipTank: m.hold ? s.perTrain * m.hold * s.szCip / 100 / 1000 : null };
+        }
+        const f = (v, d = 1) => isFinite(v) ? v.toLocaleString("en-IN", { minimumFractionDigits: d, maximumFractionDigits: d }) : "–";
+        const dose = (chem, mgl, q) => { const [w, rho] = CHEM[chem], kg = mgl * q / 1000 / w; return rho ? f(kg / rho) + " L/h" : f(kg) + " kg/h"; };
+
+        // ---- html builders
+        const esc = x => String(x).replace(/[&<>"]/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" }[c]));
+        const num = (k, hint) => { const [l, , u, lo, hi] = N[k]; return `<div class="f" data-f="${k}"><label for="ufx-${k}">${l}</label><div class="u"><input id="ufx-${k}" data-k="${k}" type="number" step="any" inputmode="decimal"><span>${u}</span></div><small data-h="${hint ? `Range ${lo} – ${hi}` : ""}"></small></div>`; };
+        const sel = (k, l, o) => `<div class="f s" data-f="${k}"><label for="ufx-${k}">${l}</label><select id="ufx-${k}" data-k="${k}">${o.map(x => `<option>${esc(x)}</option>`).join("")}</select></div>`;
+        const box = (t, h, c = "") => `<fieldset class="${c}"><legend>${t}</legend>${h}</fieldset>`;
+        const nums = (ks, h) => ks.split(" ").map(k => num(k, h)).join("");
+        const chem = (p, k) => box(KIND[k][0], `<label class="sw"><input type="checkbox" id="ufx-${p + k}On" data-k="${p + k}On"> Dose this chemical</label>` + sel(p + k + "Chem", "Chemical", KIND[k][1]) + num(p + k));
+        const TABS = {
+            design:["Design", () => `<div class="g"><div class="wide">${box("Module selection", `<div class="g two"><div><div class="f s" data-f="uwt"><label for="ufx-uwt">UF feed water type <span style="font-weight:400">(from Feed Data)</span></label><select id="ufx-uwt" data-k="uwt" disabled><option value="">No UF water type</option>${Object.keys(UWT).map(w => `<option value="${w}">${w}</option>`).join("")}</select><small id="ufx-uwt-from" style="text-align:left"></small></div>${sel("module","Permionics UF module",Object.keys(MODS))}</div><div><ul class="sp" id="ufx-spec"></ul><label class="sw off" style="font-weight:500;padding:8px 0 0"><input type="checkbox" disabled> Only modules approved for drinking water</label><p class="note">Needs an approval flag for each module in the database.</p></div></div>`)}</div>
+                <div class="stack">${box("Strainer", nums("strRec strSize"))}${box("TMP increase between processes", nums("tmpBw tmpAcid tmpAlk tmpCip tmpMini"))}</div>
+                ${box("Flux and flow rates", nums("flux bwFlux cebFlux ffFlow air cipFlow miniFlow", 1))}
+                <div class="stack">${box("Cycle intervals", sel("cleaning","Cleaning mode",["CEB only","Mini-CIP only","CEB + mini-CIP"]) + nums("tFilt acidInt alkInt cipInt miniInt") + `<p class="note" data-start></p>`)}${box("Membrane integrity and TOC", nums("mit toc"))}</div></div>`],
+            config:["Configuration", () => `<div class="g two">${box("Design options", sel("standbyOpt","Standby option",["Constant operating flux, variable system output","Variable operating flux, constant system output"]) + sel("tankOpt","Storage tank option",["Backwash + filtrate","Backwash only"]))}
+                ${box("Selected configuration", nums("trains standby redundant perTrain") + `<ul class="sp" id="ufx-tot"></ul>`)}
+                <div class="wide">${box("Recommended configurations", `<p class="note" id="ufx-need" style="margin:0 0 6px"></p><div class="tb"><table><thead><tr><th>Online trains</th><th>Modules / train</th><th>Online modules</th><th>Operating flux (LMH)</th><th>Recovery (%)</th><th></th></tr></thead><tbody id="ufx-rows"></tbody></table></div>`)}</div></div>`],
+            backwash:["Backwash", () => `<div class="g">${box("Water type and protocol", sel("bwWater","Backwash water",WT) + sel("ffWater","Forward flush water",WT) + sel("protocol","Backwash protocol",["Normal protocol"]) + `<p class="note" data-temp></p>`)}
+                ${box("Durations", nums("bwAir bwDrain bwTop bwBot bwFf bwBetween"))}
+                ${box("Oxidant in backwash", `<label class="sw"><input type="checkbox" id="ufx-bwOxiOn" data-k="bwOxiOn"> Dose oxidant</label>` + sel("bwOxiChem","Chemical",KIND.oxi[1]) + num("bwOxi"))}
+                <div class="wide">${box("Backwash sequence", `<div class="seq" id="ufx-seqBw"></div>`)}</div></div>`],
+            ceb:["CEB", () => `<div class="g four">${Object.keys(KIND).map(k => chem("ceb", k)).join("")}</div><div class="g two" style="margin-top:14px">${box("CEB water", sel("cebWater","CEB water type",WT) + `<p class="note" data-temp></p><p class="note" data-start></p>`)}
+                ${box("Durations", nums("cebAir cebDrain cebTop cebBot cebFf cebSoak") + `<button type="button" class="bt q" data-copy>Copy times from backwash</button>`)}<div class="wide">${box("CEB sequence", `<div class="seq" id="ufx-seqCeb"></div>`)}</div></div>`],
+            cip:["CIP", () => `<div class="g four">${Object.keys(KIND).map(k => chem("cip", k)).join("")}</div><div class="g two" style="margin-top:14px">${box("CIP conditions", nums("cipTemp cipBw") + sel("cipWater","CIP water type",WT) + `<p class="note" data-start></p>`)}${box("Durations", nums("cipHeat cipRec cipSoak"))}<div class="wide">${box("CIP sequence", `<div class="seq" id="ufx-seqCip"></div>`)}</div></div>`],
+            more:["Additional settings", () => `<div class="g">${box("Pressure", nums("pAir pFil pPipe pStr pBw pCip") + `<p class="note">Pressure drops are user inputs. Do not size pumps on the default values.</p>`)}
+                <div class="stack">${box("Tank size factor", nums("szBwF szBw szCip"))}${box("Tank storage", nums("store refill"))}</div><div class="stack">${box("Power", nums("kwPlc kwValve"))}${box("Valves", nums("valves tValve"))}</div></div>`]
+        };
+        const owner = {};                                    // field -> tab, for the error count in the menu
+
+        function svg(r, fd) {
+            const on = (...g) => ({ backwash:"bw air", ceb:"bw ceb", cip:"cip" }[tab] || "feed bw air ceb cip").split(" ").some(x => g.includes(x)) ? "" : ' class="dim"';
+            const ln = (d, c) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="4" stroke-linejoin="round"/>`, pump = (x, y, c) => `<circle cx="${x}" cy="${y}" r="15" fill="${c}"/><path d="M${x - 5} ${y - 7}l12 7l-12 7z" fill="#fff"/>`;
+            const tx = (x, y, a, b, an = "start") => `<text x="${x}" y="${y}" text-anchor="${an}">${a}</text><text class="v" x="${x}" y="${y + 17}" text-anchor="${an}">${b}</text>`;
+            const tubes = Math.min(5, Math.max(1, S.perTrain)), w = 120 / tubes; let t = "";
+            for (let i = 0; i < tubes; i++) { const x = 437 + i * w + (w - Math.min(18, w)) / 2; t += `<rect x="${x}" y="66" width="18" height="180" rx="5" fill="#dbe7ff" stroke="#1e40af" stroke-width="2"/><path d="M${x} 82h18M${x} 230h18" stroke="#1e40af" stroke-width="2"/>`; }
+            const ds = S.cleaning === "Mini-CIP only" ? [] : Object.keys(KIND).filter(k => S["ceb" + k + "On"]).slice(0, 4);
+            const dosing = ds.map((k, i) => { const y = 122 + i * 34; return `<path d="M640 ${y}h-22m7 -5l-7 5l7 5" stroke="#dc2626" stroke-width="2" fill="none"/><text x="646" y="${y}">${KIND[k][0]} ${f(S["ceb" + k], 0)} mg/L</text><text class="v" x="646" y="${y + 15}">${dose(S["ceb" + k + "Chem"], S["ceb" + k], r.cebTrain)}</text>`; }).join("");
+            return `<svg viewBox="0 0 1000 345" role="img" aria-label="UF flow scheme with live flows">
+              <g${on("feed")}>${ln("M20 215H430", "#1e3a8a")}${pump(115, 215, "#1e3a8a")}<rect x="212" y="190" width="30" height="50" rx="5" fill="#ea580c"/>${tx(20, 160, "Average feed", f(fd.q) + " m³/h")}${tx(115, 255, "Feed pump, max.", f(r.qMax) + " m³/h", "middle")}${tx(227, 255, "Strainer", f(S.strSize, 0) + " µm", "middle")}</g>
+              <g${on("feed")}>${ln("M565 82H890V130", "#3b82f6")}${ln("M930 175H985", "#3b82f6")}${tx(640, 52, "Gross filtrate", f(r.gross) + " m³/h")}${tx(990, 90, "Net filtrate", f(r.net) + " m³/h", "end")}</g>
+              <g${on("cip")}>${ln("M450 66V20H325V34M325 92V140H430", "#a16207")}<rect x="285" y="34" width="80" height="58" rx="8" fill="#a16207"/><text x="325" y="${r.cipTank ? 60 : 68}" text-anchor="middle" style="fill:#fff;font-weight:700">CIP tank</text>${r.cipTank ? `<text x="325" y="78" text-anchor="middle" style="fill:#fff">${f(r.cipTank, 2)} m³</text>` : ""}${pump(378, 140, "#a16207")}${tx(270, 60, "CIP pump", f(S.cipFlow * S.perTrain) + " m³/h", "end")}</g>
+              <g${on("air")}><path d="M360 178H430" stroke="#0891b2" stroke-width="3" stroke-dasharray="6 5"/>${tx(352, 170, "Air scour", f(S.air * S.perTrain, 0) + " Nm³/h", "end")}</g>
+              <g${on("bw")}>${ln("M890 235V290H608V104H565", "#15803d")}${pump(740, 290, "#15803d")}${tx(740, 322, "Backwash pump " + f(r.bwTrain) + " m³/h, CEB " + f(r.cebTrain) + " m³/h", "", "middle")}${ln("M497 248V328H560", "#15803d")}${tx(480, 300, "Waste", f(r.waste, 2) + " m³/h", "end")}</g>
+              <g${on("ceb")}>${dosing}</g><g>${t}<text class="v" x="507" y="268">${S.trains} × ${S.perTrain} modules</text></g>
+              <rect x="850" y="130" width="80" height="105" rx="10" fill="#2563eb"/><text x="890" y="178" text-anchor="middle" style="fill:#fff;font-weight:700">Filtrate</text><text x="890" y="195" text-anchor="middle" style="fill:#fff;font-weight:700">tank</text></svg>`;
+        }
+        const seq = a => a.filter(x => x[1] > 0).map(([l, v, u]) => `<div style="flex:${u === "min" ? v * 60 : v} 1 118px"><b>${l}</b>${f(v, v % 1 ? 1 : 0)} ${u}</div>`).join("");
+
+        function disabled(k) {
+            const mini = S.cleaning !== "CEB only", ceb = S.cleaning !== "Mini-CIP only";
+            if (["tmpMini","miniFlow","miniInt"].includes(k)) return !mini;
+            if (["cebFlux","acidInt","alkInt","tmpAcid","tmpAlk"].includes(k)) return !ceb;
+            if (k === "refill" || k === "szBw") return S.tankOpt !== "Backwash only";
+            if (k === "szBwF") return S.tankOpt === "Backwash only";
+            const c = /^(ceb|cip)(min|org|alk|oxi)(Chem)?$/.exec(k); if (c) return !S[c[1] + c[2] + "On"];
+            if (k === "bwOxi" || k === "bwOxiChem") return !S.bwOxiOn;
+            return false;
+        }
+        const limits = k => k === "flux" ? [MODS[S.module].lo, MODS[S.module].hi] : N[k].slice(3);
+        const wrong = k => { if (disabled(k)) return ""; const [lo, hi] = limits(k), v = S[k]; return !isFinite(v) ? "Enter a number" : INT.has(k) && v % 1 ? "Whole number only" : v < lo || v > hi ? `Allowed ${lo} – ${hi}` : ""; };
+
+        function refresh() {
+            const fd = feed(), r = compute(S, fd), cnt = {}, m = r.m;
+            dlg.querySelectorAll("[data-f]").forEach(el => {
+                const k = el.dataset.f, off = disabled(k), inp = el.querySelector("[data-k]");
+                el.classList.toggle("off", off); inp.disabled = off;
+                if (!N[k]) return;
+                const e = wrong(k), h = el.querySelector("small"), [lo, hi] = limits(k);
+                el.classList.toggle("err", !!e); inp.setAttribute("aria-invalid", !!e); h.textContent = e || (h.dataset.h ? `Range ${lo} – ${hi}` : "");
+                if (e) cnt[owner[k]] = (cnt[owner[k]] || 0) + 1;
+            });
+            // flux against the water type: warning only (the module range above is the hard limit)
+            const wr = UWT[S.uwt], fBox = dlg.querySelector('[data-f="flux"]'), offW = !!wr && !wrong("flux") && (S.flux < wr[0] || S.flux > wr[1]);
+            if (wr && !wrong("flux")) { fBox.classList.toggle("err", offW); fBox.querySelector("small").textContent = `${S.uwt} ${wr[0]} – ${wr[1]}, module ${m.lo} – ${m.hi}`; }
+            dlg.querySelector('[data-f="uwt"]').classList.toggle("err", !wr); $("ufx-uwt").setAttribute("aria-invalid", !wr); $("ufx-uwt").disabled = true;
+            $("ufx-uwt-from").textContent = (fd.type ? `Feed Data: ${fd.type}. ` : "") + "Change it on the Feed Data tab.";
+            const over = r.flux > S.flux * 1.0001, low = !recOk(r.rec);
+            // datasheet limits: warnings (pressures here are estimates from the piping drops on "Additional settings")
+            const lim = [];
+            // NaOCl (PVDF module data, 22 Dec 2026): max 2,000 ppm at any time, max 1,500,000 ppm·h over the module life
+            const isCl = c => c === "NaOCl (12%)", useCeb = S.cleaning !== "Mini-CIP only";
+            const clDoses = [[useCeb && S.ceboxiOn && isCl(S.ceboxiChem), S.ceboxi, "CEB"], [S.cipoxiOn && isCl(S.cipoxiChem), S.cipoxi, "CIP"], [S.bwOxiOn && isCl(S.bwOxiChem), S.bwOxi, "backwash"]];
+            clDoses.forEach(([on, d, w]) => { if (on && d > CL_MAX) lim.push(`${w} NaOCl ${d} mg/L is above the ${f(CL_MAX, 0)} mg/L maximum`); });
+            const clYear = (clDoses[0][0] ? S.ceboxi * S.cebSoak / 60 * 8760 / S.alkInt : 0) + (clDoses[1][0] ? S.cipoxi * (S.cipRec + S.cipSoak) / 60 * 365 / S.cipInt : 0)
+                         + (clDoses[2][0] ? S.bwOxi * (S.bwTop + S.bwBot) / 3600 * 8760 * 60 / (S.tFilt + r.tBw) : 0);
+            const clLife = clYear > 0 ? CL_LIFE / clYear : Infinity, modLife = parseFloat(($("eco-uf-mem-life") || {}).value) || 7;
+            if (clLife < modLife) lim.push(`NaOCl exposure reaches the ${f(CL_LIFE, 0)} ppm·h limit in ${f(clLife)} years, before the ${modLife}-year module life`);
+            if (r.tmp > m.tmpMax) lim.push(`clean TMP ${f(r.tmp, 2)} bar is above the ${m.tmpMax} bar maximum`);
+            if (m.pFeed && r.pIn > m.pFeed) lim.push(`feed pressure about ${f(r.pIn, 2)} bar is above the ${m.pFeed} bar maximum`);
+            if (r.pBwEst > m.pBwMax) lim.push(`backwash pressure about ${f(r.pBwEst, 2)} bar is above the ${m.pBwMax} bar maximum`);
+            const tHi = fd.tmax === null || fd.tmax === undefined ? fd.t : fd.tmax;
+            if (tHi > m.tMax || S.cipTemp > m.tMax) lim.push(`temperature is above the ${m.tMax} °C maximum`);
+            Object.keys(TABS).forEach(t => { const n = (cnt[t] || 0) + (t === "config" && over ? 1 : 0); $("ufx-tab-" + t).innerHTML = TABS[t][0] + (n ? `<i aria-label="${n} to check">${n}</i>` : ""); });
+            $("ufx-sub").textContent = `Feed from PACE: ${f(fd.q)} m³/h, ${f(fd.t)} °C${fd.type ? ", " + fd.type : ""}, turbidity ${fd.turb} NTU, TSS ${fd.tss === null ? "not entered" : fd.tss + " mg/L"}, TOC ${fd.toc} mg/L`;
+            $("ufx-kp").innerHTML = [["Online modules", f(r.n, 0)], [`Operating flux, LMH (average ${f(r.avg)})`, f(r.flux), over], [`UF recovery, % (min. ${MIN_REC})`, f(r.rec), low], ["Net filtrate, m³/h", f(r.net)], [`Clean TMP at ${f(r.tCold, 0)} °C, bar${m.est ? " (estimate)" : ""}`, f(r.tmp, 2)]].map(([l, v, b]) => `<div${b ? ' class="bad"' : ""}><b>${v}</b>${l}</div>`).join("");
+            $("ufx-spec").innerHTML = `<li>Area <b>${m.area} m²</b></li><li>Material <b>${m.mat}, ${m.tech}</b></li><li>Pore size <b>${m.pore} µm</b></li><li>Flux range <b>${m.lo} – ${m.hi} LMH</b></li><li>Max. feed pressure <b>${m.pFeed ? m.pFeed + " bar" : "not stated"}</b></li><li>Max. backwash pressure <b>${m.pBwMax} bar</b></li><li>Max. TMP <b>${m.tmpMax} bar</b></li><li>Max. temperature <b>${m.tMax} °C</b></li><li>pH in operation <b>${m.ph[0]} – ${m.ph[1]}</b></li>`;
+            const all = S.trains + S.standby + S.redundant;
+            $("ufx-tot").innerHTML = `<li>Total trains <b>${all}</b></li><li>Total modules <b>${all * S.perTrain}</b></li><li>Operating flux <b>${f(r.flux)} LMH</b></li>`;
+            $("ufx-need").textContent = `At least ${f(r.need, 0)} online modules are needed to stay within ${S.flux} LMH.`;
+            if (r.need > 0 && isFinite(r.need)) $("ufx-rows").innerHTML = [1,2,3,4,5,6,7,8].map(t => { const p = Math.ceil(r.need / t), on = S.trains === t && S.perTrain === p; return `<tr class="${on ? "on" : ""}"><td>${t}</td><td>${p}</td><td>${t * p}</td><td>${f(r.flux * r.n / (t * p))}</td><td>${f(compute(Object.assign({}, S, { trains: t, perTrain: p }), fd).rec)}</td><td>${on ? "Selected" : `<button type="button" class="bt" data-use="${t},${p}" aria-label="Use ${t} trains of ${p} modules">Use</button>`}</td></tr>`; }).join("");
+            dlg.querySelectorAll("[data-temp]").forEach(e => { e.textContent = `Temperature: ${f(fd.t)} °C, the design temperature from Feed Data.`; });
+            dlg.querySelectorAll("[data-start]").forEach(e => { e.textContent = "CEB and CIP values are starting values. Adjust them for the feed quality, module and conditions." + (S.edited.length ? " Values you change are kept if you change the water type." : "") + (clYear > 0 ? ` NaOCl exposure about ${f(clYear, 0)} ppm·h per year, ${isFinite(clLife) ? f(clLife) + " years" : "–"} to the ${f(CL_LIFE, 0)} ppm·h limit.` : ""); });
+            $("ufx-seqBw").innerHTML = seq([["Air scour",S.bwAir,"s"],["Drain",S.bwDrain,"s"],["Top backwash",S.bwTop,"s"],["Bottom backwash",S.bwBot,"s"],["Forward flush",S.bwFf,"s"]]);
+            $("ufx-seqCeb").innerHTML = seq([["Air scour",S.cebAir,"s"],["Drain",S.cebDrain,"s"],["Top backwash",S.cebTop,"s"],["Bottom backwash",S.cebBot,"s"],["Soaking",S.cebSoak,"min"],["Forward flush",S.cebFf,"s"]]);
+            $("ufx-seqCip").innerHTML = seq([["Heating",S.cipHeat,"min"],["Recycle",S.cipRec,"min"],["Soaking",S.cipSoak,"min"]]);
+            $("ufx-pfd").innerHTML = svg(r, fd);
+            const bad = Object.values(cnt).reduce((a, b) => a + b, 0) - (offW ? 1 : 0), msg = $("ufx-msg");
+            msg.className = bad || over || low || offW || !wr || lim.length ? "bad" : "";
+            $("ufx-fit").hidden = !!bad || !low;
+            msg.textContent = bad ? `${bad} value${bad > 1 ? "s" : ""} to correct before saving.` : low ? (noFit ? `${MIN_REC}% recovery is not possible with up to ${T_MAX} min filtration. Raise the filtrate flux, or reduce backwash or flush time.` : `Recovery is below the ${MIN_REC}% minimum. Filter for longer between backwashes, or raise the filtrate flux.`) : over ? `Operating flux is above the ${S.flux} LMH design flux. Pick a recommended configuration.` : lim.length ? `Datasheet limit: ${lim.join("; ")}. Check before saving.` : !wr ? "This Feed Data water type has no UF flux range. Set the filtrate flux yourself, or choose another water type on Feed Data. You can still save." : offW ? `Filtrate flux is outside ${wr[0]} – ${wr[1]} LMH for ${S.uwt.toLowerCase()}. You can still save.` : "Same water balance as the PACE backend (uf_engine). Save to use this design in the calculation.";
+            $("ufx-save").disabled = !!bad || low; $("ufx-save").style.opacity = bad || low ? .5 : 1;
+            return r;
+        }
+        function fill() { dlg.querySelectorAll("[data-k]").forEach(e => { const v = S[e.dataset.k]; if (e.type === "checkbox") e.checked = v; else e.value = Number.isNaN(v) ? "" : v; }); }
+        function show(t) { tab = t; Object.keys(TABS).forEach(k => { $("ufx-tab-" + k).setAttribute("aria-selected", k === t); $("ufx-p-" + k).hidden = k !== t; }); dlg.querySelector("main").scrollTop = 0; refresh(); }
+        function autosize() { const r = compute(S, feed()); if (isFinite(r.need) && r.need > 0) S.perTrain = Math.ceil(r.need / S.trains); }
+
+        // shortest filtration duration (whole minutes, from t0 up to T_MAX) that gives MIN_REC, with the modules re-sized for it
+        const T_MAX = 90; let noFit = false;
+        function fit(t0) {
+            const keep = [S.tFilt, S.perTrain], fd = feed(); noFit = false;
+            S.tFilt = Math.max(1, Math.ceil(t0) || 20);
+            const n0 = compute(S, fd).need; if (isFinite(n0) && n0 > 0 && n0 < S.trains) S.trains = n0;   // small flow: no more trains than modules
+            for (let t = Math.max(1, Math.ceil(t0) || 20); t <= T_MAX; t++) { S.tFilt = t; autosize(); if (recOk(compute(S, fd).rec)) return; }
+            [S.tFilt, S.perTrain] = keep; noFit = true; autosize();
+        }
+
+        const PKEYS = [...new Set(Object.values(PRESET).flatMap(p => Object.keys(p)))];
+        function preset() { const p = PRESET[S.uwt] || {}; PKEYS.forEach(k => { if (!S.edited.includes(k)) S[k] = k in p ? p[k] : D[k]; }); }
+        const mark = k => { if (PKEYS.includes(k) && !S.edited.includes(k)) S.edited = [...S.edited, k]; };
+        // suggested flux = middle of the range for the water type, kept inside the module range; then filtration time for MIN_REC
+        function setFlux() { const w = UWT[S.uwt], m = MODS[S.module]; S.flux = w ? Math.min(m.hi, Math.max(m.lo, (w[0] + w[1]) / 2)) : m.lo; fit(D.tFilt); }
+        function waterFromFeed() { const fd = feed(); S.feedCode = fd.code; S.uwt = fd.uf; preset(); setFlux(); }
+
+        function build() {
+            dlg = document.createElement("dialog"); dlg.id = "ufx"; dlg.setAttribute("aria-labelledby", "ufx-t");
+            dlg.innerHTML = `<div class="hd"><div><h2 id="ufx-t">UF system design</h2><p id="ufx-sub"></p></div><button type="button" class="x" data-cancel aria-label="Close without saving">×</button></div><div class="kp" id="ufx-kp"></div>
+              <div class="bd"><nav role="tablist" aria-label="UF design sections">${Object.keys(TABS).map(t => `<button type="button" role="tab" id="ufx-tab-${t}" aria-controls="ufx-p-${t}" data-tab="${t}"></button>`).join("")}</nav>
+              <main>${Object.keys(TABS).map(t => `<section role="tabpanel" id="ufx-p-${t}" aria-labelledby="ufx-tab-${t}">${TABS[t][1]()}</section>`).join("")}<div class="pf" id="ufx-pfd"></div></main></div>
+              <div class="ft"><p id="ufx-msg" role="status"></p><button type="button" class="bt" id="ufx-fit" hidden>Set for ${MIN_REC}% recovery</button><button type="button" class="bt q" data-reset>Reset to defaults</button><button type="button" class="bt q" data-cancel>Cancel</button><button type="button" class="bt p" id="ufx-save">Save UF design</button></div>`;
+            document.body.appendChild(dlg);
+            Object.keys(TABS).forEach(t => $("ufx-p-" + t).querySelectorAll("[data-f]").forEach(e => { owner[e.dataset.f] = t; }));
+            dlg.addEventListener("input", e => {
+                const k = e.target.dataset.k; if (!k) return;
+                S[k] = e.target.type === "checkbox" ? e.target.checked : N[k] ? parseFloat(e.target.value) : e.target.value;
+                noFit = false; mark(k);
+                if (k === "module" || k === "uwt") { if (k === "uwt") preset(); setFlux(); fill(); }
+                refresh();
+            });
+            dlg.addEventListener("click", e => {
+                const b = e.target.closest("button"); if (!b) return;
+                if (b.dataset.tab) show(b.dataset.tab);
+                else if (b.dataset.use) { [S.trains, S.perTrain] = b.dataset.use.split(",").map(Number); if (!recOk(compute(S, feed()).rec)) fit(S.tFilt); fill(); refresh(); }
+                else if (b.id === "ufx-fit") { fit(S.tFilt); fill(); refresh(); }
+                else if ("copy" in b.dataset) { ["Air","Drain","Top","Bot","Ff"].forEach(x => { S["ceb" + x] = S["bw" + x]; mark("ceb" + x); }); fill(); refresh(); }
+                else if ("reset" in b.dataset) { S = Object.assign({}, D); waterFromFeed(); fill(); refresh(); }
+                else if ("cancel" in b.dataset) dlg.close();
+                else if (b.id === "ufx-save") { save(); dlg.close(); }
+            });
+        }
+        function save() {
+            const fd = feed(), r = compute(S, fd); saved = Object.assign({}, S);
+            const s = $("calc-uf-module");
+            if (![...s.options].some(o => o.value === S.module)) s.add(new Option(S.module, S.module));
+            s.value = S.module; s.dispatchEvent(new Event("change", { bubbles: true }));
+            window.PACE_UF_CONFIG = { feed: fd, inputs: Object.assign({}, S), preview: { online_modules: r.n, operating_flux_lmh: +r.flux.toFixed(1), recovery_pct: +r.rec.toFixed(2), net_filtrate_m3h: +r.net.toFixed(2), average_flux_lmh: +r.avg.toFixed(1), inlet_pressure_bar: +r.pIn.toFixed(2), backwash_pressure_bar: +r.pBwEst.toFixed(2), clean_tmp_bar: +r.tmp.toFixed(3) } };
+            label(); window.dispatchEvent(new CustomEvent("pace:uf-config", { detail: window.PACE_UF_CONFIG }));
+            backendCheck();
+        }
+        // ---- backend: same design through uf_engine (/api/uf-design); result kept in PACE_UF_CONFIG.backend
+        function backendCheck() {
+            const cfg = window.PACE_UF_CONFIG; if (!cfg) return;
+            const fd = cfg.feed, body = { target_flow_m3h: fd.q, uf_module: cfg.inputs.module, uf_config: cfg.inputs, source_type: fd.code || null,
+                feed_water: { temperature: fd.t, temp_min: fd.tmin, temp_max: fd.tmax, tss: fd.tss, turbidity: fd.turb, toc: fd.toc },
+                economic_params: { uf_membrane_lifetime: parseFloat(($("eco-uf-mem-life") || {}).value) || 7 } };
+            fetch("/api/uf-design", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+                .then(r => r.ok ? r.json() : Promise.reject(r.status)).then(res => {
+                    cfg.backend = res; const o = res.overview || {};
+                    if ($("pfd-svg-container") && $("pfd-svg-container").querySelector("svg")) { lastUF = res; watchPfd(); drawPfd(); }   // diagram follows the saved design at once
+                    if (Math.abs((o.net_product_m3h || 0) - cfg.preview.net_filtrate_m3h) > 0.01 * Math.max(1, cfg.preview.net_filtrate_m3h))
+                        console.warn("[PACE UF] backend and preview differ:", o, cfg.preview);
+                    (res.warnings || []).forEach(w => console.info("[PACE UF] " + (w.status === "FAIL" ? "ERROR " : "") + w.type));
+                }).catch(e => console.info("[PACE UF] /api/uf-design not available (" + e + "); the preview figures are used."));
+        }
+
+        // ---- add the UF design to every calculation request (UF trains only); Feed Data TSS / min / max temperature always
+        const API = /\/api\/(calculate-system|calculate-system-physics|generate-calculation-report|recommend-membrane|auto-select-membrane|simulate-aging)\b/;
+        const _fetch = window.fetch.bind(window);
+        window.fetch = function (input, init) {
+            let isCalc = false;
+            try {
+                const url = typeof input === "string" ? input : (input && input.url) || "";
+                if (API.test(url) && init && typeof init.body === "string") {
+                    const b = JSON.parse(init.body), fd = feed();
+                    if (b.feed_water && typeof b.feed_water === "object") {
+                        if (fd.tss !== null) b.feed_water.tss = fd.tss;
+                        if (fd.tmin !== null) b.feed_water.temp_min = fd.tmin;
+                        if (fd.tmax !== null) b.feed_water.temp_max = fd.tmax;
+                    }
+                    if (/UF/.test(b.technology_train || "")) {
+                        if (fd.uf) b.uf_water_type = fd.uf;                       // used when no UF design is saved
+                        if (saved) { b.uf_config = Object.assign({}, saved); b.uf_module = saved.module; }
+                    }
+                    init = Object.assign({}, init, { body: JSON.stringify(b) });
+                    isCalc = /calculate-system/.test(url) && /UF/.test(b.technology_train || "");
+                    if (/calculate-system/.test(url) && !isCalc) lastUF = null;
+                }
+            } catch (e) { /* not JSON: send unchanged */ }
+            const p = _fetch(input, init);
+            if (isCalc) p.then(r => r.clone().json()).then(showSummary).catch(() => {});
+            return p;
+        };
+        // extra line on the UF Summary card (script.js fills the four standard figures)
+        function showSummary(res) {
+            const uf = res && res.uf_results, o = uf && uf.overview, card = $("calc-uf-modules") && $("calc-uf-modules").closest(".card, section");
+            lastUF = o ? uf : null; watchPfd(); [100, 600, 1500].forEach(ms => setTimeout(drawPfd, ms));
+            if (!o || !card) return;
+            let d = $("ufx-sum"); if (!d) { d = document.createElement("p"); d.id = "ufx-sum"; d.style.cssText = "margin:10px 0 0;font-size:13px;color:var(--text-secondary,#526077)"; card.appendChild(d); }
+            const cl = uf.naocl || {}, fail = (uf.warnings || []).filter(w => w.status === "FAIL").map(w => w.type);
+            d.innerHTML = `${esc(o.module_type)}: ${o.online_trains} × ${o.modules_per_train} online` + (o.uf_water_type ? `, ${esc(o.uf_water_type.toLowerCase())}` : "") +
+                ` · average flux <b>${f(o.average_flux_lmh)}</b> LMH · net filtrate <b>${f(o.net_product_m3h)}</b> m³/h · peak feed <b>${f(o.peak_feed_m3h)}</b> m³/h` +
+                ` · TMP at min. temperature <b>${f(o.tmp_tmin_bar, 2)}</b> bar${o.tmp_is_estimate ? " (estimate)" : ""}` +
+                (cl.years_to_limit ? ` · NaOCl limit in ${f(cl.years_to_limit)} years` : "") +
+                (fail.length ? `<br><b style="color:#dc2626">${fail.map(esc).join("; ")}</b>` : "");
+        }
+
+        // ---- Process Diagram: UF design values in the diagram drawn by script.js (#pfd-svg-container) ----------
+        //   After every UF calculation a "UF system" strip is added to the bottom of the diagram SVG, lined up
+        //   under the UF block when one is found (a <text> that reads "UF"). The SVG is made taller for it, so
+        //   nothing is drawn over. It is redrawn whenever script.js redraws the diagram, and it is part of the
+        //   SVG that Export SVG and the report use.
+        let lastUF = null, pfdBusy = false;
+        function pfdLines(uf) {
+            const o = uf.overview || {}, wb = uf.water_balance || {}, oc = uf.operating_conditions || {};
+            const all = (o.online_trains || 0) + (o.standby_trains || 0) + (o.redundant_trains || 0);
+            return [
+                `${o.module_type || "UF"} · ${o.online_trains} online${all > o.online_trains ? ` (+${all - o.online_trains} standby)` : ""} train(s) × ${o.modules_per_train} modules = ${o.total_modules} modules` + (o.uf_water_type ? ` · ${o.uf_water_type}` : ""),
+                `Feed ${f(wb.feed_m3h)} m³/h · Net filtrate ${f(o.net_product_m3h)} m³/h · Waste ${f(o.waste_m3h)} m³/h · Recovery ${f(o.recovery_pct)} %`,
+                `Flux ${f(o.operating_flux_lmh)} LMH (average ${f(o.average_flux_lmh)}) · Filtration ${oc.filtration_duration_min} min · TMP ${f(o.tmp_tmin_bar, 2)} bar${o.tmp_is_estimate ? " (est.)" : ""} · Peak feed ${f(o.peak_feed_m3h)} m³/h`
+            ];
+        }
+        function drawPfd() {
+            const box = $("pfd-svg-container"), svg = box && box.querySelector("svg");
+            if (!svg || pfdBusy) return;
+            const sig = lastUF ? JSON.stringify(lastUF.overview) : "";
+            if (svg.dataset.ufx === sig) return;
+            pfdBusy = true;
+            try {
+                svg.querySelectorAll("#ufx-pfdstrip").forEach(e => e.remove());
+                // original size, stored once per SVG drawn by script.js
+                if (!svg.dataset.ufxVb0) {
+                    const vb0 = svg.getAttribute("viewBox");
+                    svg.dataset.ufxH0 = svg.getAttribute("height") || "";
+                    if (vb0) svg.dataset.ufxVb0 = vb0;
+                    else { const bb = svg.getBBox(); svg.dataset.ufxVb0 = `0 0 ${parseFloat(svg.getAttribute("width")) || bb.x + bb.width} ${parseFloat(svg.getAttribute("height")) || bb.y + bb.height}`; }
+                }
+                const [x0, y0, W, H] = svg.dataset.ufxVb0.split(/[\s,]+/).map(Number), h0 = parseFloat(svg.dataset.ufxH0);
+                let add = 0;
+                if (lastUF) {
+                    const NS = "http://www.w3.org/2000/svg";
+                    // x of the UF block: first <text> that is "UF" or starts with "UF " / "Ultrafiltration"
+                    let x = x0 + 16;
+                    const t = [...svg.querySelectorAll("text")].find(e => /^\s*(UF\b|ultrafiltration)/i.test(e.textContent || ""));
+                    if (t) { try { const bb = t.getBBox(); x = Math.max(x0 + 8, Math.min(bb.x, x0 + W - 600)); } catch (e) {} }
+                    const lines = pfdLines(lastUF); add = 30 + lines.length * 17;
+                    const g = document.createElementNS(NS, "g"); g.id = "ufx-pfdstrip";
+                    const y = y0 + H + 6;
+                    g.innerHTML = `<rect x="${x - 8}" y="${y - 4}" width="${Math.min(x0 + W - x, 760)}" height="${add - 8}" rx="6" fill="#eff6ff" stroke="#93c5fd"/>` +
+                        `<text x="${x}" y="${y + 13}" font-size="12" font-weight="700" fill="#1e3a8a" font-family="Plus Jakarta Sans, Arial, sans-serif">UF system</text>` +
+                        lines.map((l, i) => `<text x="${x}" y="${y + 30 + i * 17}" font-size="11.5" fill="#0f172a" font-family="Plus Jakarta Sans, Arial, sans-serif">${esc(l)}</text>`).join("");
+                    svg.appendChild(g);
+                }
+                svg.setAttribute("viewBox", `${x0} ${y0} ${W} ${H + add}`);
+                if (h0) svg.setAttribute("height", h0 * (H + add) / H);
+                svg.dataset.ufx = sig;
+            } catch (e) { console.info("[PACE UF] diagram not updated:", e); }
+            setTimeout(() => { pfdBusy = false; }, 0);
+        }
+        function watchPfd() {
+            const box = $("pfd-svg-container"); if (!box || box.dataset.ufxWatch) return;
+            box.dataset.ufxWatch = 1;
+            new MutationObserver(() => { if (!pfdBusy) setTimeout(drawPfd, 30); }).observe(box, { childList: true, subtree: true });
+        }
+
+        // ---- module data from the backend (membrane_database.py), when available
+        function loadModules() {
+            fetch("/api/membranes").then(r => r.ok ? r.json() : Promise.reject(r.status)).then(j => {
+                (j.uf_modules || []).forEach(u => {
+                    const m = MODS[u.id]; if (!m || u.permeability_Lp25 === undefined) return;
+                    Object.assign(m, { area: u.membrane_area_m2 ?? m.area, lo: u.min_flux_lmh ?? m.lo, hi: u.max_filtration_flux_lmh ?? m.hi,
+                        pFeed: u.max_feed_pressure_bar ?? null, pBwMax: u.max_backwash_pressure_bar ?? m.pBwMax, tmpMax: u.max_tmp_bar ?? m.tmpMax,
+                        tMax: u.max_temp_c ?? m.tMax, ph: u.ph_range || m.ph, lp: u.permeability_Lp25 || m.lp, est: !!u.permeability_is_estimate, hold: u.holdup_volume_l || undefined });
+                });
+            }).catch(() => {});
+        }
+        function label() { $("ufx-open").innerHTML = saved ? `<span>${esc(saved.module)}<small>${saved.trains} × ${saved.perTrain} modules, ${saved.flux} LMH design flux</small></span><em>Edit</em>` : `<span>Select UF module<small>Opens the UF system design</small></span><em>Open</em>`; }
+        function open() { S = Object.assign({}, saved || D); noFit = false; if (!saved || saved.uwt !== feed().uf) waterFromFeed(); fill(); show("design"); dlg.showModal(); }
+
+        // ---- extra fields on the FEED DATA tab, in PACE's own .input-group style
+        function feedFields() {
+            const after = (ref, id, html) => {
+                const r = $(ref), g = r && r.closest(".input-group"); if (!g || $(id)) return;
+                const d = document.createElement("div"); d.className = "input-group"; d.innerHTML = html; g.insertAdjacentElement("afterend", d);
+            };
+            const u = (($("temp-unit-label") || {}).textContent || "°C");
+            after("turbidity", "tss", `<label for="tss">TSS (mg/L)</label><input type="number" id="tss" step="0.1" min="0">`);
+            after("temp", "temp-min", `<label for="temp-min">Min. Temperature <span class="unit" data-tu>${esc(u)}</span></label><input type="number" id="temp-min" step="0.1">`);
+            after("temp-min", "temp-max", `<label for="temp-max">Max. Temperature <span class="unit" data-tu>${esc(u)}</span></label><input type="number" id="temp-max" step="0.1">`);
+            // follow PACE's °C / °F switch
+            const lbl = $("temp-unit-label"); let was = u;
+            if (lbl) new MutationObserver(() => {
+                const now = lbl.textContent; if (now === was) return;
+                const toF = now.includes("F") && !was.includes("F"), toC = !now.includes("F") && was.includes("F"); was = now;
+                document.querySelectorAll("[data-tu]").forEach(e => { e.textContent = now; });
+                ["temp-min", "temp-max"].forEach(id => { const n = parseFloat($(id).value); if (!isNaN(n) && (toF || toC)) $(id).value = +(toF ? n * 9 / 5 + 32 : (n - 32) * 5 / 9).toFixed(1); });
+            }).observe(lbl, { childList: true, characterData: true, subtree: true });
+        }
+
+        function init() {
+            feedFields();
+            const s = $("calc-uf-module"); if (!s || $("ufx-open")) return;
+            build(); s.style.display = "none";
+            const b = document.createElement("button"); b.type = "button"; b.id = "ufx-open"; b.setAttribute("aria-haspopup", "dialog"); b.addEventListener("click", open);
+            s.insertAdjacentElement("afterend", b); label(); loadModules();
+        }
+        // ---- project save / load WITHOUT changing script.js -------------------------------------------
+        //   Save: while saveProjectDetails() / proceedToApp() runs (5 s window) the first plain object that is
+        //         turned into JSON (the project file) gets an extra key "pace_uf_design" =
+        //         { inputs: saved UF design, tss, temp_min, temp_max }.
+        //   Load: any JSON read back that holds "pace_uf_design" puts TSS / min / max temperature back in
+        //         Feed Data and restores the UF design (PACE_UF.restore).
+        //   Works when script.js saves the project as JSON (the usual way). If a saved project does not reopen with
+        //   its UF design, add the two lines from the README to script.js instead.
+        const PKEY = "pace_uf_design";
+        let saveUntil = 0;
+        const projData = () => ({ inputs: saved, tss: ($("tss") || {}).value || "", temp_min: ($("temp-min") || {}).value || "",
+                                  temp_max: ($("temp-max") || {}).value || "",
+                                  water_type: (($("water-type") || {}).selectedOptions || [])[0] ? $("water-type").selectedOptions[0].textContent.trim() : "" });
+        const _stringify = JSON.stringify;
+        JSON.stringify = function (v, r, sp) {
+            try {
+                if (saveUntil && Date.now() < saveUntil && v && typeof v === "object" && !Array.isArray(v) &&
+                    Object.getPrototypeOf(v) === Object.prototype && !("technology_train" in v) && !(PKEY in v)) {
+                    v = Object.assign({}, v, { [PKEY]: projData() }); saveUntil = 0;
+                }
+            } catch (e) { /* save unchanged */ }
+            return _stringify.call(JSON, v, r, sp);
+        };
+        const _parse = JSON.parse;
+        JSON.parse = function (t, r) {
+            const v = _parse.call(JSON, t, r);
+            try { if (v && typeof v === "object" && v[PKEY]) { const d = v[PKEY]; [300, 1200].forEach(ms => setTimeout(() => restoreProject(d), ms)); } } catch (e) {}
+            return v;
+        };
+        function restoreProject(d) {
+            ["tss", "temp-min", "temp-max"].forEach((id, i) => { const k = ["tss", "temp_min", "temp_max"][i]; if ($(id) && d[k] !== undefined) $(id).value = d[k]; });
+            // Feed Water Type by its name (several options share the same value, e.g. Soft / Municipal / Brackish Well)
+            const wt = $("water-type");
+            if (wt && d.water_type) { const o = [...wt.options].find(x => x.textContent.trim() === d.water_type && !x.hidden); if (o && !o.selected) { o.selected = true; } }
+            if (d.inputs && window.PACE_UF) window.PACE_UF.restore(d.inputs);
+        }
+        function hookSave() {
+            ["saveProjectDetails", "proceedToApp"].forEach(n => {
+                const fn = window[n];
+                if (typeof fn !== "function" || fn._ufx) return;
+                const w = function () { saveUntil = Date.now() + 5000; return fn.apply(this, arguments); };
+                w._ufx = true; window[n] = w;
+            });
+        }
+        hookSave(); window.addEventListener("load", hookSave);
+        function syncWater() {
+            if (!saved || !dlg || dlg.open) return;
+            const u = feed().uf; if (saved.uwt === u) return;
+            S = Object.assign({}, saved); noFit = false; waterFromFeed(); save();
+        }
+        document.addEventListener("change", e => { if (e.target && e.target.id === "water-type") setTimeout(syncWater, 0); });
+
+        window.PACE_UF = { open, compute, defaults: D, restore(v) { saved = Object.assign({}, D, v); S = Object.assign({}, saved); save(); }, saved: () => saved };
+        if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
+    })();
+    </script>
 </body>
 </html>
 
