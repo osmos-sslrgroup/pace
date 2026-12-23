@@ -3633,6 +3633,8 @@
          - Small flows: no more online trains than modules needed (same in uf_engine).
          - Process Diagram: a "UF system" strip with the UF design values (module, trains x modules, feed, net filtrate,
            waste, recovery, flux, filtration time, TMP, peak feed) is added under the diagram after each UF calculation.
+         - UF only: PACE hides the Membrane Selection card, so a second UF button ("UF Module Model") appears under
+           Technology Train whenever the train includes UF and the Membrane Selection button is hidden.
          - UF feed water type is read-only in the popup: it follows Feed Data > Feed Water Type (option attribute
            data-uf-type, else the code map). Soft Water and Municipal Water are Feed Data options.
          - Project save / load: the UF design, TSS and min. / max. temperature are saved in the project file and
@@ -4096,7 +4098,7 @@
                 });
             }).catch(() => {});
         }
-        function label() { $("ufx-open").innerHTML = saved ? `<span>${esc(saved.module)}<small>${saved.trains} × ${saved.perTrain} modules, ${saved.flux} LMH design flux</small></span><em>Edit</em>` : `<span>Select UF module<small>Opens the UF system design</small></span><em>Open</em>`; }
+        function label() { const h = saved ? `<span>${esc(saved.module)}<small>${saved.trains} × ${saved.perTrain} modules, ${saved.flux} LMH design flux</small></span><em>Edit</em>` : `<span>Select UF module<small>Opens the UF system design</small></span><em>Open</em>`; ["ufx-open", "ufx-open2"].forEach(id => { if ($(id)) $(id).innerHTML = h; }); }
         function open() { S = Object.assign({}, saved || D); noFit = false; if (!saved || saved.uwt !== feed().uf) waterFromFeed(); fill(); show("design"); dlg.showModal(); }
 
         // ---- extra fields on the FEED DATA tab, in PACE's own .input-group style
@@ -4124,7 +4126,31 @@
             const s = $("calc-uf-module"); if (!s || $("ufx-open")) return;
             build(); s.style.display = "none";
             const b = document.createElement("button"); b.type = "button"; b.id = "ufx-open"; b.setAttribute("aria-haspopup", "dialog"); b.addEventListener("click", open);
-            s.insertAdjacentElement("afterend", b); label(); loadModules();
+            s.insertAdjacentElement("afterend", b); altButton(); label(); loadModules();
+        }
+        // ---- UF only: PACE hides the Membrane Selection card (RO settings), and the UF button with it.
+        //      A second UF button under Technology Train is shown whenever the train includes UF and the
+        //      Membrane Selection button cannot be seen (UF only). UF + RO / UF + Two-Pass RO: unchanged.
+        function altButton() {
+            const tt = $("calc-tech-train"), g = tt && tt.closest(".input-group"); if (!g || $("ufx-alt")) return;
+            const d = document.createElement("div"); d.className = "input-group"; d.id = "ufx-alt"; d.hidden = true;
+            d.innerHTML = `<label for="ufx-open2">UF Module Model</label>`;
+            const b = document.createElement("button"); b.type = "button"; b.id = "ufx-open2"; b.setAttribute("aria-haspopup", "dialog");
+            b.style.cssText = "width:100%;text-align:left;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 12px;border:1.5px solid #2563eb;border-radius:7px;background:var(--input-bg,#fff);color:var(--text-primary,#0f172a);font:inherit;font-weight:600;cursor:pointer";
+            b.addEventListener("click", open); d.appendChild(b); g.insertAdjacentElement("afterend", d);
+            const css = document.createElement("style");
+            css.textContent = "#ufx-open2 small{display:block;font-weight:500;font-size:13px;color:var(--text-secondary,#526077)} #ufx-open2 em{font-style:normal;color:#2563eb;white-space:nowrap}";
+            document.head.appendChild(css);
+            const upd = () => {
+                const t = $("calc-tech-train"), main = $("ufx-open");
+                const uf = !!t && /UF/i.test(t.value || "");
+                const panelOn = !!t && t.offsetParent !== null, mainOn = !!main && main.offsetParent !== null;
+                const want = uf && panelOn && !mainOn;
+                if (d.hidden === want) d.hidden = !want;
+            };
+            tt.addEventListener("change", () => [0, 80, 300].forEach(ms => setTimeout(upd, ms)));
+            document.addEventListener("click", () => setTimeout(upd, 80));
+            setInterval(upd, 1000); upd();
         }
         // ---- project save / load WITHOUT changing script.js -------------------------------------------
         //   Save: while saveProjectDetails() / proceedToApp() runs (5 s window) the first plain object that is
